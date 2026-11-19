@@ -14,14 +14,25 @@ from agentkit.mapping import (
     RecordError,
     load_mapping,
 )
+from agentkit.reliability import (
+    CircuitBreaker,
+    CircuitOpenError,
+    IdempotencyStore,
+    configure_logging,
+    request_context,
+    with_breaker,
+)
 
 __all__ = [
     "CRMConnector",
     "CSVConnector",
     "Change",
+    "CircuitBreaker",
+    "CircuitOpenError",
     "Connector",
     "ConnectorError",
     "DryRun",
+    "IdempotencyStore",
     "MapResult",
     "Mapper",
     "MappingError",
@@ -34,7 +45,10 @@ __all__ = [
     "WebhookError",
     "WebhookReceiver",
     "WebhookResult",
+    "configure_logging",
     "load_mapping",
+    "request_context",
     "sign",
+    "with_breaker",
 ]
-__version__ = "0.3.0"
+__version__ = "0.4.0"

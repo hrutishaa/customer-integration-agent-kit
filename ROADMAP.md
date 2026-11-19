@@ -21,9 +21,9 @@ Each milestone ships with tests. Checked items are on `main`.
 - [x] Guardrails: read-only mode, write confirmation, max tool calls
 
 ## M4: Reliability
-- [ ] Idempotency store (SQLite) for dedup of webhook/agent writes
-- [ ] Structured JSON logging with request IDs
-- [ ] Circuit breaker per connector
+- [x] Idempotency store (SQLite) for dedup of webhook/agent writes
+- [x] Structured JSON logging with request IDs
+- [x] Circuit breaker per connector
 
 ## M5: Evals
 - [ ] Golden task set for the sample scenario

@@ -13,6 +13,9 @@ signed HTTP POSTs. Getting this right is mostly about a few sharp edges:
   fails, the sender's retry is processed again instead of being dropped.
 * Several secrets can be active at once, so secrets can be rotated without downtime.
 
+Pass ``store=IdempotencyStore(path)`` to keep the replay memory on disk, so it
+survives restarts and is shared by every worker (see ``agentkit.reliability``).
+
 Header format (Stripe-style): ``X-Signature: t=<unix seconds>,v1=<hex hmac-sha256>``
 where the signed payload is ``f"{t}.".encode() + raw_body``.
 """
@@ -21,15 +24,21 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import os
 import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from agentkit.connectors.base import ConnectorError
+
+if TYPE_CHECKING:
+    from agentkit.reliability.idempotency import IdempotencyStore
+
+log = logging.getLogger(__name__)
 
 Handler = Callable[[dict[str, Any]], Any]
 
@@ -104,6 +113,7 @@ class WebhookReceiver:
         replay_ttl_seconds: float = 24 * 3600,
         max_remembered: int = 100_000,
         clock: Callable[[], float] = time.time,
+        store: IdempotencyStore | None = None,
     ) -> None:
         keys = list(secrets or [])
         if secret_env:
@@ -117,6 +127,7 @@ class WebhookReceiver:
         self.id_field, self.type_field = id_field, type_field
         self._clock = clock
         self._seen = _SeenStore(replay_ttl_seconds, max_remembered)
+        self.store = store
         self._handlers: dict[str, Handler] = {}
 
     def on(self, event_type: str, handler: Handler) -> None:
@@ -162,9 +173,34 @@ class WebhookReceiver:
         if not isinstance(event, dict) or not event.get(self.id_field):
             raise WebhookError(f"event must be an object with an '{self.id_field}' field")
         event_id = str(event[self.id_field])
+        event_type = str(event.get(self.type_field))
+        handler = self._handlers.get(event_type, self._handlers.get("*"))
+        if self.store is not None:
+            return self._handle_durable(event, event_id, event_type, handler)
         if event_id in self._seen:
+            log.info("webhook duplicate", extra={"event_id": event_id, "event_type": event_type})
             return WebhookResult(200, event_id, duplicate=True)
-        handler = self._handlers.get(str(event.get(self.type_field)), self._handlers.get("*"))
         result = handler(event) if handler else None
         self._seen.add(event_id)  # only after success, so failed events can be retried
+        log.info("webhook processed", extra={"event_id": event_id, "event_type": event_type})
+        return WebhookResult(200, event_id, result=result)
+
+    def _handle_durable(
+        self, event: dict[str, Any], event_id: str, event_type: str, handler: Handler | None
+    ) -> WebhookResult:
+        key = f"webhook:{event_id}"
+        claim = self.store.claim(key)  # type: ignore[union-attr]
+        if claim.state == "done":
+            log.info("webhook duplicate", extra={"event_id": event_id, "event_type": event_type})
+            return WebhookResult(200, event_id, duplicate=True, result=claim.result)
+        if claim.state == "in_progress":
+            # another worker is on it; 409 makes the sender retry later instead of giving up
+            raise WebhookError(f"event {event_id} is already being processed", 409)
+        try:
+            result = handler(event) if handler else None
+        except BaseException:
+            self.store.release(key)  # type: ignore[union-attr]
+            raise
+        self.store.complete(key, result)  # type: ignore[union-attr]
+        log.info("webhook processed", extra={"event_id": event_id, "event_type": event_type})
         return WebhookResult(200, event_id, result=result)

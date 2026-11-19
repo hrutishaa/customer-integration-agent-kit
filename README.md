@@ -34,7 +34,7 @@ flowchart LR
     H --> I
 ```
 
-## What works today (v0.3)
+## What works today (v0.4)
 
 | Piece | Highlights |
 |---|---|
@@ -46,6 +46,7 @@ flowchart LR
 | `CRMConnector` + mock Acme CRM | Follows opaque cursors page by page (stops on a repeated cursor or a `max_pages` cap instead of looping forever), incremental `sync()` with an `updated_since` watermark, upserts that search first and PATCH only changed fields, deterministic `Idempotency-Key` on creates so a re-run sync never duplicates, refuses ambiguous matches, and inherits 429/`Retry-After` backoff. `agentkit.mock.AcmeCRM` is a realistic in-process CRM (auth, rate limits, keyset cursors, 409/422 errors) for tests and demos |
 | `agentkit.mapping` | Declarative YAML field mappings (rename, cast, default, compute with a `{Field}` template, never `eval`), optional Pydantic validation, per-record error reports instead of a crashed batch, and a `dry_run` that previews creates / updates / unchanged with field-level diffs before anything is written |
 | `agentkit.agent` | Connectors exposed as LLM tools with JSON schemas generated from type hints (resource names become an `enum`, reads capped so one call can't flood the context), model arguments validated before anything runs, a tool-calling loop over any OpenAI-compatible API (OpenAI, Azure, Groq, vLLM, Ollama) or an offline `ScriptedProvider`, and guardrails: `read_only`, an approval callback for every write (writes are blocked by default), `max_tool_calls` / `max_steps` budgets, tool errors returned to the model instead of crashing the app, and a `Trace` of every call for audit logs |
+| `agentkit.reliability` | `IdempotencyStore`: SQLite-backed exactly-once bookkeeping shared by every worker and kept across restarts, with leases so a crashed worker never blocks a retry, failures that release the key so retries run again, cached results for repeats, and a fingerprint check that rejects a reused key with a different payload. Plug it into `WebhookReceiver(store=...)` (durable replay protection, 409 while another worker is mid-flight) and `Agent(idempotency=...)` (an identical write runs once, repeats come back as `deduped` without a second approval prompt). Structured JSON logs with a `request_id` bound per job or request (forwarded to customer APIs as `X-Request-ID`) and secrets redacted by key name. `CircuitBreaker` / `with_breaker(connector)`: closed, open, half-open, fail fast with a "retry in Ns" message the agent can act on |
 
 ## Quickstart
 
@@ -142,9 +143,28 @@ print(trace.summary())   # every tool call with ok / error / blocked
 
 Try it offline with no key: `python examples/agent_demo.py` (a scripted model drives the mock CRM and asks you to approve the write).
 
+```python
+from agentkit import (CRMConnector, IdempotencyStore, WebhookReceiver, configure_logging,
+                      request_context, with_breaker)
+from agentkit.agent import Agent
+
+configure_logging()                                  # one JSON object per line on stderr
+store = IdempotencyStore("state/idempotency.db")     # shared by every worker, survives restarts
+
+rx = WebhookReceiver(secret_env="CRM_WEBHOOK_SECRETS", store=store)  # dedup across restarts
+crm = with_breaker(CRMConnector("https://api.acme-crm.com", token_env="ACME_TOKEN"),
+                   failure_threshold=5, reset_timeout=30)            # fail fast when CRM is down
+
+with request_context(customer="acme", job="nightly-sync"):           # every log line gets request_id
+    agent = Agent(model, tools, confirm=approve, idempotency=store, idempotency_scope="ticket-812")
+    trace = agent.run("Close out ticket 812")    # a repeated write returns 'deduped', never runs twice
+```
+
+Try it offline: `python examples/reliability_demo.py` (a webhook delivered twice across a restart, then a CRM outage tripping the breaker and recovering).
+
 ## Roadmap
 
-Next: an idempotency store, structured logging, circuit breakers, evals, a sample customer demo, and Docker. See [ROADMAP.md](ROADMAP.md).
+Next: evals (golden task set, tool-call and mapping accuracy, CI eval run with a mock model), then a sample customer demo and Docker. See [ROADMAP.md](ROADMAP.md).
 
 ## License
 

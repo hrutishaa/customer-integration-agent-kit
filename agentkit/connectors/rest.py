@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 
 from agentkit.connectors.base import Connector, ConnectorError, Record
+from agentkit.reliability.logs import get_request_id
 
 log = logging.getLogger(__name__)
 
@@ -74,7 +75,7 @@ class RestConnector(Connector):
         sleep: Callable[[float], None] = time.sleep,
         data_key: str | None = None,
     ) -> None:
-        headers = {"Accept": "application/json", "User-Agent": "agentkit/0.1"}
+        headers = {"Accept": "application/json", "User-Agent": "agentkit/0.4"}
         if token_env:
             token = os.environ.get(token_env)
             if not token:
@@ -94,6 +95,9 @@ class RestConnector(Connector):
         headers = dict(kwargs.pop("headers", None) or {})
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key
+        request_id = get_request_id()
+        if request_id and "X-Request-ID" not in headers:
+            headers["X-Request-ID"] = request_id  # lets the customer's logs line up with ours
         retryable = method in IDEMPOTENT_METHODS or idempotency_key is not None
         attempts = self.retry.max_attempts if retryable else 1
 
