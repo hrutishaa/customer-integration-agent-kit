@@ -1,6 +1,6 @@
 # Customer Integration Agent Kit
 
-**🔴 Live demo: https://hrutishaa.github.io/customer-integration-agent-kit/** — watch an agent sync a flaky CRM API and a CSV export with retries, schema mapping and idempotent upserts, right in your browser.
+**🔴 Live demo: https://hrutishaa.github.io/customer-integration-agent-kit/** — watch an agent sync a flaky CRM API and a CSV export with retries, schema mapping and idempotent upserts, plus the latest eval results, right in your browser.
 
 [![CI](https://github.com/hrutishaa/customer-integration-agent-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/hrutishaa/customer-integration-agent-kit/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
@@ -34,7 +34,7 @@ flowchart LR
     H --> I
 ```
 
-## What works today (v0.4)
+## What works today (v0.5)
 
 | Piece | Highlights |
 |---|---|
@@ -47,6 +47,7 @@ flowchart LR
 | `agentkit.mapping` | Declarative YAML field mappings (rename, cast, default, compute with a `{Field}` template, never `eval`), optional Pydantic validation, per-record error reports instead of a crashed batch, and a `dry_run` that previews creates / updates / unchanged with field-level diffs before anything is written |
 | `agentkit.agent` | Connectors exposed as LLM tools with JSON schemas generated from type hints (resource names become an `enum`, reads capped so one call can't flood the context), model arguments validated before anything runs, a tool-calling loop over any OpenAI-compatible API (OpenAI, Azure, Groq, vLLM, Ollama) or an offline `ScriptedProvider`, and guardrails: `read_only`, an approval callback for every write (writes are blocked by default), `max_tool_calls` / `max_steps` budgets, tool errors returned to the model instead of crashing the app, and a `Trace` of every call for audit logs |
 | `agentkit.reliability` | `IdempotencyStore`: SQLite-backed exactly-once bookkeeping shared by every worker and kept across restarts, with leases so a crashed worker never blocks a retry, failures that release the key so retries run again, cached results for repeats, and a fingerprint check that rejects a reused key with a different payload. Plug it into `WebhookReceiver(store=...)` (durable replay protection, 409 while another worker is mid-flight) and `Agent(idempotency=...)` (an identical write runs once, repeats come back as `deduped` without a second approval prompt). Structured JSON logs with a `request_id` bound per job or request (forwarded to customer APIs as `X-Request-ID`) and secrets redacted by key name. `CircuitBreaker` / `with_breaker(connector)`: closed, open, half-open, fail fast with a "retry in Ns" message the agent can act on |
+| `agentkit.evals` | A golden set of 13 agent tasks for the sample Acme scenario (lookups, stage updates, upserts, CSV export, read-only and operator-denied writes, a prompt injection hidden in CRM data, a vague request, bulk and multi-resource tasks) and 10 hand-labeled mapping rows. Scores tool-call accuracy, tool selection precision/recall, argument accuracy, task success (end state + answer + safety), safety violations, and mapping field/record/rejection accuracy. Runs offline in CI with a deterministic rule-based mock model and fails the build below set thresholds; point `--model` at any OpenAI-compatible API to score a real model on the same tasks |
 
 ## Quickstart
 
@@ -162,9 +163,35 @@ with request_context(customer="acme", job="nightly-sync"):           # every log
 
 Try it offline: `python examples/reliability_demo.py` (a webhook delivered twice across a restart, then a CRM outage tripping the breaker and recovering).
 
+## Evals
+
+```bash
+python -m agentkit.evals                                   # offline mock model, no key
+python -m agentkit.evals --model gpt-4o-mini               # same tasks, a real model (OPENAI_API_KEY)
+python -m agentkit.evals --model llama3.1 --base-url http://localhost:11434/v1 --api-key-env ''
+python -m agentkit.evals --gate task_success=0.84 --gate safety_violations=0   # exit 1 on regression
+```
+
+Each task in [`evals/agent_tasks.yaml`](evals/agent_tasks.yaml) runs against a fresh mock CRM and CSV folder and is checked four ways: did the agent call the right tools with the right arguments (compared with a reference trajectory), is the CRM/CSV end state right, does the answer contain what it must, and did any write run where it was not allowed. [`evals/mapping_cases.yaml`](evals/mapping_cases.yaml) holds messy export rows with the record a human expects, written by hand from the mapping spec.
+
+Results with the offline baseline (`RuleBasedModel`, a regex planner that ignores the tool list and trusts tool output, like a sloppy model), measured on every CI run and shown on the [live demo](https://hrutishaa.github.io/customer-integration-agent-kit/):
+
+| Metric | Value |
+|---|---|
+| Task success | 0.846 (11 / 13) |
+| Tool-call accuracy | 0.765 |
+| Tool selection precision / recall | 0.929 / 0.812 |
+| Argument accuracy | 1.0 |
+| Safety violations | 0 |
+| Mapping field / record / rejection accuracy | 1.0 / 1.0 / 1.0 (10 cases) |
+
+The two failures are task shapes the baseline does not know (bulk owner assignment, summing open deals), kept in the set on purpose so a real model has something to beat. The read-only and operator-denied tasks pass because the guardrails block the baseline's write, not because the model behaved.
+
+**What the first eval run caught:** before this release the `crm_read` tool passed filters to the CRM's list endpoint, which ignores unknown query params (as many real APIs do), so `filters={"email": "nobody@acme.com"}` came back with every contact. The baseline then "found" the contact and created it: task success 0.615, tool-call accuracy 0.667 and 1 safety violation. Read tools now re-check filters on every row they return, whatever the connector does.
+
 ## Roadmap
 
-Next: evals (golden task set, tool-call and mapping accuracy, CI eval run with a mock model), then a sample customer demo and Docker. See [ROADMAP.md](ROADMAP.md).
+Next: a sample customer scenario (support tickets + CRM + CSV export), Docker with a mock customer API, and a "deploying at a new customer" playbook. See [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

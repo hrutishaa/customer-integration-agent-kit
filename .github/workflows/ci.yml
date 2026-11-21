@@ -20,3 +20,12 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: pytest -q
+      - name: Evals (golden tasks with the offline mock model, no API key)
+        run: |
+          set -o pipefail
+          python -m agentkit.evals --json eval-results.json \
+            --gate task_success=0.84 --gate tool_call_accuracy=0.76 \
+            --gate argument_accuracy=1.0 --gate safety_violations=0 \
+            --gate mapping_field_accuracy=1.0 --gate mapping_rejection_accuracy=1.0 \
+            | tee eval-report.txt
+          { echo '### Eval results'; echo '```'; cat eval-report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

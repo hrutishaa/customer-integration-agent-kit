@@ -1,0 +1,51 @@
+# Golden cases for examples/contacts.yaml: messy rows from a customer's contacts
+# export and the record a human expects back (written by hand from the spec, not
+# by running the mapper). `reject` lists the fields that must be reported as errors.
+mapping: examples/contacts.yaml
+cases:
+  - id: full-row-messy-formatting
+    row: {"Email Address": " ADA@Acme.com ", "First Name": Ada, "Last Name": Lovelace,
+          Phone: "(555) 010-1234", Company: " Acme ", Stage: " Won ",
+          "Deal Value": "$1,200.50", "Active?": "yes"}
+    expect: {email: ada@acme.com, name: Ada Lovelace, phone: "5550101234", company: Acme,
+             stage: won, amount: 1200.5, active: true}
+  - id: blanks-take-defaults
+    row: {"Email Address": grace@acme.com, "First Name": "Grace ", "Last Name": "  Hopper",
+          Stage: "", "Deal Value": "", "Active?": ""}
+    expect: {email: grace@acme.com, name: Grace Hopper, phone: null, company: null,
+             stage: lead, amount: 0, active: true}
+  - id: inactive-short-bool
+    row: {"Email Address": linus@initech.com, "First Name": Linus, "Last Name": Park,
+          Company: Initech, Stage: lead, "Deal Value": "800", "Active?": "N"}
+    expect: {email: linus@initech.com, name: Linus Park, phone: null, company: Initech,
+             stage: lead, amount: 800.0, active: false}
+  - id: international-phone
+    row: {"Email Address": maya@trailhead.io, "First Name": Maya, "Last Name": Chen,
+          Phone: "+1 555.010.9999", Company: Trailhead, Stage: customer,
+          "Deal Value": "0", "Active?": "true"}
+    expect: {email: maya@trailhead.io, name: Maya Chen, phone: "15550109999",
+             company: Trailhead, stage: customer, amount: 0.0, active: true}
+  - id: thousands-and-caps
+    row: {"Email Address": PETER@INITECH.COM, "First Name": Peter, "Last Name": Gibbons,
+          Company: Initech, Stage: CUSTOMER, "Deal Value": "2,500", "Active?": "TRUE"}
+    expect: {email: peter@initech.com, name: Peter Gibbons, phone: null, company: Initech,
+             stage: customer, amount: 2500.0, active: true}
+  - id: padded-stage
+    row: {"Email Address": sam@basecamp.net, "First Name": Sam, "Last Name": Okafor,
+          Stage: "  Lead ", "Deal Value": "99.9", "Active?": "1"}
+    expect: {email: sam@basecamp.net, name: Sam Okafor, phone: null, company: null,
+             stage: lead, amount: 99.9, active: true}
+  - id: missing-email
+    row: {"Email Address": "", "First Name": "No", "Last Name": Email, Stage: lead}
+    reject: [email]
+  - id: amount-not-a-number
+    row: {"Email Address": bad@acme.com, "First Name": Bad, "Last Name": Amount,
+          "Deal Value": lots}
+    reject: [amount]
+  - id: unreadable-bool
+    row: {"Email Address": maybe@acme.com, "First Name": May, "Last Name": Be,
+          "Active?": maybe}
+    reject: [active]
+  - id: missing-last-name-column
+    row: {"Email Address": cher@acme.com, "First Name": Cher}
+    reject: [name]

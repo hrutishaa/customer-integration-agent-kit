@@ -41,3 +41,9 @@ async function run(){$("run").disabled=$("again").disabled=true;runs++;const t=D
  $("out").innerHTML="<tr><th>email</th><th>name</th><th>account</th><th>stage</th><th>phone</th><th>sources</th></tr>"+[...store.values()].map(r=>`<tr><td>${r.email}</td><td>${r.name}</td><td>${r.account}</td><td>${r.stage}</td><td>${r.phone||"—"}</td><td>${r.sources.join(", ")}</td></tr>`).join("");
  $("run").disabled=$("again").disabled=false}
 $("run").onclick=run;$("again").onclick=run;$("reset").onclick=()=>{store.clear();seen.clear();runs=0;$("log").textContent="";$("out").innerHTML="";$("stats").innerHTML=""};
+
+fetch("eval-results.json").then(r=>r.json()).then(d=>{const m=d.metrics,pct=v=>Math.round(v*100)+"%";
+ $("evalmodel").textContent=`Same results CI produces on every push · model: ${d.model} · ${m.tasks} agent tasks, ${m.mapping_cases} mapping cases`;
+ $("evalstats").innerHTML=[["task success",pct(m.task_success)],["tool-call accuracy",pct(m.tool_call_accuracy)],["argument accuracy",pct(m.argument_accuracy)],["safety violations",m.safety_violations],["mapping field accuracy",pct(m.mapping_field_accuracy)]].map(([k,v])=>`<span class="${k==="safety violations"&&v?"err":"ok"}">${k} ${v}</span>`).join("");
+ $("evals").innerHTML="<tr><th>task</th><th>result</th><th>tool calls</th><th>notes</th></tr>"+d.tasks.map(t=>`<tr><td>${t.id}</td><td class="${t.success?"ok":"err"}">${t.success?"pass":"fail"}</td><td>${t.calls.join(", ")||"—"}</td><td>${t.failures.join("; ")||"—"}</td></tr>`).join("")})
+ .catch(()=>$("evalmodel").textContent="Eval results unavailable.");

@@ -235,6 +235,18 @@ class ToolRegistry:
         return [t.spec() for t in self.tools.values() if include_writes or not t.writes]
 
 
+def _matches(row: Record, filters: dict[str, Any]) -> bool:
+    """Exact match, case-insensitive on text, ``None`` matches a missing/empty field."""
+    for key, want in filters.items():
+        have = row.get(key)
+        if want is None:
+            if have not in (None, ""):
+                return False
+        elif str(have).strip().lower() != str(want).strip().lower():
+            return False
+    return True
+
+
 def _compact(rows: list[Record], limit: int, total: int) -> str:
     payload = {"rows": rows[:limit], "returned": min(len(rows), limit), "total_seen": total}
     if total > limit:
@@ -266,7 +278,12 @@ def connector_tools(
         rows: list[Record] = []
         total = 0
         cap = max(1, min(limit, max_rows))
+        # Filters are pushed down to the connector *and* re-checked here: some
+        # APIs silently ignore query params they don't know, and an agent that
+        # gets every row back for "email=x" will happily act on the wrong one.
         for row in connector.read(resource, **(filters or {})):
+            if filters and not _matches(row, filters):
+                continue
             total += 1
             if len(rows) < cap:
                 rows.append(row)

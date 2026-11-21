@@ -26,9 +26,9 @@ Each milestone ships with tests. Checked items are on `main`.
 - [x] Circuit breaker per connector
 
 ## M5: Evals
-- [ ] Golden task set for the sample scenario
-- [ ] Metrics: tool-call accuracy, mapping accuracy, task success
-- [ ] Eval run in CI with a mock model
+- [x] Golden task set for the sample scenario
+- [x] Metrics: tool-call accuracy, mapping accuracy, task success
+- [x] Eval run in CI with a mock model
 
 ## M6: Ship it
 - [ ] Sample customer scenario demo (support tickets + CRM + CSV export)
