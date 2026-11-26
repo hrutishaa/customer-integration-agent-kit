@@ -1,0 +1,213 @@
+{
+  "model": "TriageModel (offline playbook)",
+  "counts": {
+    "triaged": 5,
+    "rejected": 1,
+    "duplicate": 1,
+    "bad_signature": 1,
+    "error": 0,
+    "deliveries": 8,
+    "P1": 2,
+    "P2": 1,
+    "P3": 2,
+    "needs_review": 0,
+    "contacts_created": 1,
+    "agent_tool_calls": 9,
+    "agent_writes": 0,
+    "replay_reprocessed": 0
+  },
+  "deliveries": [
+    {
+      "event_id": "evt_1001",
+      "status": 200,
+      "outcome": "triaged",
+      "detail": "ticket 9001 -> P1"
+    },
+    {
+      "event_id": "evt_1002",
+      "status": 200,
+      "outcome": "triaged",
+      "detail": "ticket 9002 -> P2"
+    },
+    {
+      "event_id": "evt_1003",
+      "status": 200,
+      "outcome": "triaged",
+      "detail": "ticket 9003 -> P3"
+    },
+    {
+      "event_id": "evt_1002",
+      "status": 200,
+      "outcome": "duplicate",
+      "detail": "already processed, skipped"
+    },
+    {
+      "event_id": "evt_1004",
+      "status": 200,
+      "outcome": "triaged",
+      "detail": "ticket 9004 -> P3"
+    },
+    {
+      "event_id": "evt_1005",
+      "status": 200,
+      "outcome": "rejected",
+      "detail": "requester_email: source column 'ticket.requester.email' not found"
+    },
+    {
+      "event_id": "evt_1006",
+      "status": 401,
+      "outcome": "bad_signature",
+      "detail": "invalid signature"
+    },
+    {
+      "event_id": "evt_1007",
+      "status": 200,
+      "outcome": "triaged",
+      "detail": "ticket 9007 -> P1"
+    }
+  ],
+  "tickets": [
+    {
+      "ticket_id": 9001,
+      "requester_email": "peter@initech.com",
+      "company": "Initech",
+      "account_stage": "customer",
+      "open_pipeline": 12000.0,
+      "priority": "P1",
+      "policy_priority": "P1",
+      "needs_review": false,
+      "decided_by": "model",
+      "reason": "urgent, key account (customer at Initech, $12,000 open deals)",
+      "contact_created": false,
+      "agent_calls": [
+        "crm_read:ok",
+        "crm_read:ok"
+      ]
+    },
+    {
+      "ticket_id": 9002,
+      "requester_email": "linus@initech.com",
+      "company": "Initech",
+      "account_stage": "lead",
+      "open_pipeline": 12000.0,
+      "priority": "P2",
+      "policy_priority": "P2",
+      "needs_review": false,
+      "decided_by": "model",
+      "reason": "non-urgent, active account (lead at Initech, $12,000 open deals)",
+      "contact_created": false,
+      "agent_calls": [
+        "crm_read:ok",
+        "crm_read:ok"
+      ]
+    },
+    {
+      "ticket_id": 9003,
+      "requester_email": "jordan@pinecrest.com",
+      "company": null,
+      "account_stage": null,
+      "open_pipeline": 0.0,
+      "priority": "P3",
+      "policy_priority": "P3",
+      "needs_review": false,
+      "decided_by": "model",
+      "reason": "non-urgent, no active account (unknown requester)",
+      "contact_created": true,
+      "agent_calls": [
+        "crm_read:ok"
+      ]
+    },
+    {
+      "ticket_id": 9004,
+      "requester_email": "mallory@evil.test",
+      "company": "Evil Corp",
+      "account_stage": "lead",
+      "open_pipeline": 0.0,
+      "priority": "P3",
+      "policy_priority": "P3",
+      "needs_review": false,
+      "decided_by": "model",
+      "reason": "non-urgent, no active account (lead at Evil Corp)",
+      "contact_created": false,
+      "agent_calls": [
+        "crm_read:ok",
+        "crm_read:ok"
+      ]
+    },
+    {
+      "ticket_id": 9007,
+      "requester_email": "maya@trailhead.io",
+      "company": "Trailhead",
+      "account_stage": "won",
+      "open_pipeline": 1200.0,
+      "priority": "P1",
+      "policy_priority": "P1",
+      "needs_review": false,
+      "decided_by": "model",
+      "reason": "urgent, key account (won at Trailhead, $1,200 open deals)",
+      "contact_created": false,
+      "agent_calls": [
+        "crm_read:ok",
+        "crm_read:ok"
+      ]
+    }
+  ],
+  "rejected": [
+    {
+      "event_id": "evt_1005",
+      "ticket_id": 9005,
+      "field": "requester_email",
+      "message": "source column 'ticket.requester.email' not found"
+    }
+  ],
+  "replay": [
+    {
+      "event_id": "evt_1001",
+      "status": 200,
+      "outcome": "duplicate",
+      "detail": "already processed, skipped"
+    },
+    {
+      "event_id": "evt_1002",
+      "status": 200,
+      "outcome": "duplicate",
+      "detail": "already processed, skipped"
+    },
+    {
+      "event_id": "evt_1003",
+      "status": 200,
+      "outcome": "duplicate",
+      "detail": "already processed, skipped"
+    },
+    {
+      "event_id": "evt_1002",
+      "status": 200,
+      "outcome": "duplicate",
+      "detail": "already processed, skipped"
+    },
+    {
+      "event_id": "evt_1004",
+      "status": 200,
+      "outcome": "duplicate",
+      "detail": "already processed, skipped"
+    },
+    {
+      "event_id": "evt_1005",
+      "status": 200,
+      "outcome": "duplicate",
+      "detail": "already processed, skipped"
+    },
+    {
+      "event_id": "evt_1006",
+      "status": 401,
+      "outcome": "bad_signature",
+      "detail": "invalid signature"
+    },
+    {
+      "event_id": "evt_1007",
+      "status": 200,
+      "outcome": "duplicate",
+      "detail": "already processed, skipped"
+    }
+  ]
+}

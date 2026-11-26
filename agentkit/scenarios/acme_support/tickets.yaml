@@ -1,0 +1,12 @@
+# Maps an Acme Helpdesk "ticket.created" webhook (flattened to dotted keys) into
+# the ticket shape the triage step and the CSV export use. Customer field names
+# live here, not in code: a new helpdesk means a new file, not a new release.
+name: acme_helpdesk_tickets
+fields:
+  ticket_id:       {from: "ticket.id", cast: int, required: true}
+  subject:         {from: "ticket.subject", transform: [collapse_spaces], required: true}
+  body:            {from: "ticket.description", transform: [collapse_spaces], default: ""}
+  requester_email: {from: "ticket.requester.email", transform: [strip, lower], required: true}
+  requester_name:  {from: "ticket.requester.name", transform: [collapse_spaces], default: ""}
+  channel:         {from: "ticket.via", transform: [strip, lower], default: email}
+  opened_at:       {from: "ticket.created_at", cast: date, required: true}

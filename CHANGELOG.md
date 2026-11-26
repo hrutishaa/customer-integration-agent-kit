@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.6.0 (2026-11-25): Sample customer scenario (M6, part 1)
+
+- `agentkit.scenarios.acme_support`: the Acme Outdoor Co. support deployment end to end.
+  Signed helpdesk webhooks go through `WebhookReceiver` with the SQLite
+  `IdempotencyStore`, a YAML mapping (`tickets.yaml`, nested fields flattened to dotted
+  keys) with Pydantic validation, CRM lookups via `CRMConnector`, a read-only triage agent,
+  CRM lead upserts for unknown requesters and CSV exports (`triaged_tickets.csv`,
+  `rejected_tickets.csv`).
+- Triage guardrails: the agent gets read tools only; its answer must match
+  `TriageDecision` (P1/P2/P3 + reason, extra keys rejected); `policy_priority()` encodes the
+  written policy and every decision is compared with it. Disagreements, bad answers and
+  model outages are flagged `needs_review`; the last two fall back to the policy.
+- `TriageModel`: deterministic offline provider for the scenario; `--model` runs it on any
+  OpenAI-compatible model.
+- `python -m agentkit.scenarios.acme_support` CLI with `--json`, `--out`, `--logs`; it also
+  replays every delivery after a simulated restart to prove nothing runs twice.
+- Fixture run: 8 deliveries -> 5 triaged (P1 2, P2 1, P3 2), 1 duplicate, 1 rejected,
+  1 forged signature, 1 new CRM lead, 0 agent writes, 0 re-processed on replay.
+- Live demo: new section 7 renders `docs/scenario-results.json` (kept in sync by a test).
+- 27 new tests (179 total), including a prompt-injected model, a model that disagrees with
+  the policy and a model API outage.
+
 ## 0.5.0 (2026-11-20): Evals (M5)
 
 - `agentkit.evals`: golden task set for the Acme sample scenario (13 agent tasks in
