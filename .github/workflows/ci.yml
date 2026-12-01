@@ -29,3 +29,19 @@ jobs:
             --gate mapping_field_accuracy=1.0 --gate mapping_rejection_accuracy=1.0 \
             | tee eval-report.txt
           { echo '### Eval results'; echo '```'; cat eval-report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image and run the scenario against the mock CRM container
+        run: |
+          set -o pipefail
+          docker compose up --build --abort-on-container-exit --exit-code-from scenario \
+            | tee compose.log
+          grep -q "5 triaged" compose.log
+          grep -q "0 writes" compose.log
+      - name: Image runs as a non-root user
+        run: test "$(docker run --rm customer-integration-agent-kit:local id -u)" != "0"
+      - if: always()
+        run: docker compose down -v

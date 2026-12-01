@@ -20,6 +20,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--model", help="triage with an OpenAI-compatible model instead of offline")
     ap.add_argument("--base-url", default="https://api.openai.com/v1")
     ap.add_argument("--api-key-env", default="OPENAI_API_KEY", help="'' for local servers")
+    ap.add_argument("--crm-url", help="use a CRM over HTTP, e.g. the docker-compose mock "
+                    "(token from AGENTKIT_DEMO_CRM_TOKEN)")
     ap.add_argument("--no-replay", action="store_true", help="skip the re-delivery pass")
     ap.add_argument("--logs", action="store_true", help="JSON log lines on stderr")
     args = ap.parse_args(argv)
@@ -32,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
                                             api_key_env=args.api_key_env or None)
         kwargs = {"provider_factory": lambda: provider, "model_name": args.model}
     out = args.out or Path(tempfile.mkdtemp(prefix="acme-support-"))
-    report, crm = run_demo(out, replay=not args.no_replay, **kwargs)
+    report, crm = run_demo(out, replay=not args.no_replay, crm_url=args.crm_url, **kwargs)
     print(report.summary())
     print(f"\nexports: {out / 'exports'}  (triaged_tickets.csv, rejected_tickets.csv)")
     print("CRM leads:", [c["email"] for c in crm.all("contacts") if c.get("stage") == "lead"])

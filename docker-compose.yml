@@ -1,0 +1,35 @@
+# Mock customer API + the kit, wired over a real network:
+#   docker compose up --build --abort-on-container-exit --exit-code-from scenario
+# The tokens below are demo values for the mock CRM only. For a real customer, pass
+# secrets from your environment or a secrets manager, never commit them.
+services:
+  mock-crm:
+    build: .
+    image: customer-integration-agent-kit:local
+    command: ["python", "-m", "agentkit.mock.server", "--host", "0.0.0.0", "--port", "8080",
+              "--seed", "acme"]
+    environment:
+      ACME_CRM_TOKEN: ${ACME_CRM_TOKEN:-acme-demo-token}
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+
+  scenario:
+    build: .
+    image: customer-integration-agent-kit:local
+    depends_on:
+      mock-crm:
+        condition: service_healthy
+    command: ["python", "-m", "agentkit.scenarios.acme_support",
+              "--crm-url", "http://mock-crm:8080", "--out", "/data/run",
+              "--json", "/data/run/report.json"]
+    environment:
+      AGENTKIT_DEMO_CRM_TOKEN: ${ACME_CRM_TOKEN:-acme-demo-token}
+    security_opt: ["no-new-privileges:true"]

@@ -34,7 +34,7 @@ flowchart LR
     H --> I
 ```
 
-## What works today (v0.6)
+## What works today (v0.7)
 
 | Piece | Highlights |
 |---|---|
@@ -49,6 +49,7 @@ flowchart LR
 | `agentkit.reliability` | `IdempotencyStore`: SQLite-backed exactly-once bookkeeping shared by every worker and kept across restarts, with leases so a crashed worker never blocks a retry, failures that release the key so retries run again, cached results for repeats, and a fingerprint check that rejects a reused key with a different payload. Plug it into `WebhookReceiver(store=...)` (durable replay protection, 409 while another worker is mid-flight) and `Agent(idempotency=...)` (an identical write runs once, repeats come back as `deduped` without a second approval prompt). Structured JSON logs with a `request_id` bound per job or request (forwarded to customer APIs as `X-Request-ID`) and secrets redacted by key name. `CircuitBreaker` / `with_breaker(connector)`: closed, open, half-open, fail fast with a "retry in Ns" message the agent can act on |
 | `agentkit.evals` | A golden set of 13 agent tasks for the sample Acme scenario (lookups, stage updates, upserts, CSV export, read-only and operator-denied writes, a prompt injection hidden in CRM data, a vague request, bulk and multi-resource tasks) and 10 hand-labeled mapping rows. Scores tool-call accuracy, tool selection precision/recall, argument accuracy, task success (end state + answer + safety), safety violations, and mapping field/record/rejection accuracy. Runs offline in CI with a deterministic rule-based mock model and fails the build below set thresholds; point `--model` at any OpenAI-compatible API to score a real model on the same tasks |
 | `agentkit.scenarios.acme_support` | The sample customer deployment, end to end: signed helpdesk webhooks (HMAC + durable dedup) → YAML mapping + Pydantic validation → CRM facts looked up by code → a **read-only** triage agent whose JSON answer is schema-checked and compared with a written priority policy (disagreements, bad answers and model outages are flagged `needs_review` and fall back to the policy) → unknown requesters upserted as CRM leads → `triaged_tickets.csv` plus a `rejected_tickets.csv` fix list. Re-delivering every webhook after a restart re-processes nothing |
+| Docker + mock customer API | `Dockerfile` (python:3.12-slim, runs as a non-root `agentkit` user, no secrets baked in) and `docker-compose.yml` that starts the mock Acme CRM as its own container (`python -m agentkit.mock.server`, `/healthz` health check, read-only filesystem) and runs the scenario against it over a real network with `--crm-url`. CI builds the image, runs the compose stack and checks the results |
 
 ## Quickstart
 
@@ -199,6 +200,21 @@ Design choices worth copying to a real deployment:
 
 The offline `TriageModel` follows the playbook deterministically (two CRM lookups, then the policy); point `--model` at a real model and the `needs_review` count tells you how often it disagrees with the written policy. The live demo renders [`docs/scenario-results.json`](docs/scenario-results.json), which a test regenerates and compares on every CI run.
 
+## Run it with Docker (mock customer API)
+
+```bash
+docker compose up --build --abort-on-container-exit --exit-code-from scenario
+```
+
+Two containers from one image: `mock-crm` serves the Acme CRM over HTTP on port 8080 (bearer auth, cursor pagination, rate limits and `Idempotency-Key` handling, same rules as the in-process mock) and `scenario` waits for its health check, then runs the full support-ticket scenario against `http://mock-crm:8080`. The output matches the offline run above (5 triaged, 1 new CRM lead, 0 agent writes). Without Docker:
+
+```bash
+python -m agentkit.mock.server --port 8080 &                     # mock CRM on localhost
+python -m agentkit.scenarios.acme_support --crm-url http://127.0.0.1:8080
+```
+
+The CRM token is a demo value (`ACME_CRM_TOKEN`, default `acme-demo-token`) and only works against the mock. At a real customer, swap `--crm-url` for their sandbox and pass the token through the environment or a secrets manager; `.env` files are ignored by git and by the Docker build.
+
 ## Evals
 
 ```bash
@@ -227,7 +243,7 @@ The two failures are task shapes the baseline does not know (bulk owner assignme
 
 ## Roadmap
 
-Next: Docker + docker-compose with a mock customer API, and a "deploying at a new customer" playbook. See [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
+Next: a "deploying at a new customer" playbook. See [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

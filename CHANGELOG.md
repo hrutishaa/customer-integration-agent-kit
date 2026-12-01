@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.0 (2026-11-30): Docker + mock customer API (M6, part 2)
+
+- `Dockerfile`: python:3.12-slim image with the kit and its CLIs, running as a non-root
+  `agentkit` user (uid 10001); `.dockerignore` keeps `.git`, `.env*`, keys and tests out of
+  the build context.
+- `docker-compose.yml`: a `mock-crm` container (read-only filesystem, `/healthz` health
+  check, `no-new-privileges`) and a `scenario` container that waits for it to be healthy,
+  then runs the support-ticket scenario against it over a real network.
+- `agentkit.mock.server` (`python -m agentkit.mock.server`): serves `AcmeCRM` over HTTP
+  with the stdlib `ThreadingHTTPServer`, seeds the scenario data, serializes requests with
+  a lock, and refuses bodies over 1 MB before reading them.
+- `python -m agentkit.scenarios.acme_support --crm-url URL` / `run_demo(crm_url=...)`:
+  run the scenario against any CRM over HTTP (`RemoteCRM`), token from
+  `AGENTKIT_DEMO_CRM_TOKEN`. A wrong token fails loudly with the 401.
+- CI: a new `docker` job builds the image, runs the compose stack, checks the results
+  and that the image does not run as root.
+- 7 new tests (186 total), including the scenario over real HTTP producing exactly the
+  same report as the in-process run.
+
 ## 0.6.0 (2026-11-25): Sample customer scenario (M6, part 1)
 
 - `agentkit.scenarios.acme_support`: the Acme Outdoor Co. support deployment end to end.

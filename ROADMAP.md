@@ -32,5 +32,5 @@ Each milestone ships with tests. Checked items are on `main`.
 
 ## M6: Ship it
 - [x] Sample customer scenario demo (support tickets + CRM + CSV export): `python -m agentkit.scenarios.acme_support`
-- [ ] Dockerfile + docker-compose with a mock customer API
+- [x] Dockerfile + docker-compose with a mock customer API: `docker compose up --build`
 - [ ] Docs: "deploying at a new customer" playbook

@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 from agentkit.agent.loop import Agent
@@ -162,6 +163,35 @@ class DemoReport:
         return "\n".join(lines)
 
 
+class RemoteCRM:
+    """A CRM reached over real HTTP (the docker-compose mock, or a customer sandbox).
+
+    Quacks like ``AcmeCRM`` where the pipeline needs it: ``token``, ``transport``
+    (``None`` = real network) and ``all(resource)`` to inspect the end state.
+    """
+
+    def __init__(self, base_url: str, token: str, *, timeout: float = 10.0) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.token = token
+        self.transport = None
+        self.timeout = timeout
+
+    def all(self, resource: str) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
+        params: dict[str, Any] = {"limit": 100}
+        with httpx.Client(base_url=self.base_url, timeout=self.timeout,
+                          headers={"Authorization": f"Bearer {self.token}"}) as client:
+            for _ in range(10_000):
+                resp = client.get(f"/v1/{resource}", params=params)
+                resp.raise_for_status()
+                page = resp.json()
+                rows.extend(page["data"])
+                if not page.get("next_cursor"):
+                    return rows
+                params["cursor"] = page["next_cursor"]
+        raise RuntimeError("pagination did not terminate")
+
+
 # -- the pipeline ---------------------------------------------------------------------
 class SupportPipeline:
     """Wire the kit together for one customer. ``handle`` is your webhook endpoint."""
@@ -170,7 +200,7 @@ class SupportPipeline:
         self,
         workdir: str | Path,
         *,
-        crm: AcmeCRM,
+        crm: AcmeCRM | RemoteCRM,
         provider_factory: Callable[[], Provider] = TriageModel,
         secret: str = WEBHOOK_SECRET,
     ) -> None:
@@ -179,8 +209,8 @@ class SupportPipeline:
         self.store = IdempotencyStore(self.workdir / "state" / "idempotency.db")
         self.exports = CSVConnector(self.workdir / "exports")
         os.environ.setdefault(TOKEN_ENV, crm.token)
-        self.crm = CRMConnector("https://acme-crm.test", token_env=TOKEN_ENV,
-                                transport=crm.transport)
+        self.crm = CRMConnector(getattr(crm, "base_url", "https://acme-crm.test"),
+                                token_env=TOKEN_ENV, transport=crm.transport)
         # read tools only: the triage agent can look things up but has nothing to write with
         self.tools = ToolRegistry().add(
             *connector_tools(self.crm, resources=["contacts", "deals"], writable=False))
@@ -301,16 +331,25 @@ def run_demo(
     deliveries: Iterable[tuple[dict[str, Any], bool]] = DELIVERIES,
     seed: dict[str, list[dict[str, Any]]] = CRM_SEED,
     replay: bool = True,
-) -> tuple[DemoReport, AcmeCRM]:
+    crm_url: str | None = None,
+) -> tuple[DemoReport, AcmeCRM | RemoteCRM]:
     """Run the scenario in ``workdir``; returns the report and the mock CRM (to inspect).
 
     With ``replay=True`` the process "restarts" (fresh receiver, same SQLite store)
     and the helpdesk re-sends every delivery: nothing should be processed twice.
+
+    With ``crm_url`` the pipeline talks to a CRM over real HTTP instead of the
+    in-process mock (``seed`` is then ignored: the server owns its data). The token
+    comes from ``AGENTKIT_DEMO_CRM_TOKEN``.
     """
     deliveries = list(deliveries)
-    crm = AcmeCRM(token=_TOKEN)
-    for resource, rows in seed.items():
-        crm.seed(resource, rows)
+    crm: AcmeCRM | RemoteCRM
+    if crm_url:
+        crm = RemoteCRM(crm_url, os.environ.get(TOKEN_ENV, _TOKEN))
+    else:
+        crm = AcmeCRM(token=_TOKEN)
+        for resource, rows in seed.items():
+            crm.seed(resource, rows)
     report = DemoReport(model=model_name)
     with request_context(customer="acme-outdoor", job="support-triage"):
         pipe = SupportPipeline(workdir, crm=crm, provider_factory=provider_factory)
