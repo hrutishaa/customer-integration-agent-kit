@@ -1,6 +1,6 @@
 # Customer Integration Agent Kit
 
-**🔴 Live demo: https://hrutishaa.github.io/customer-integration-agent-kit/** — watch an agent sync a flaky CRM API and a CSV export with retries, schema mapping and idempotent upserts, then see the end-to-end support-ticket scenario and the latest eval results, right in your browser.
+**🔴 Live demo: https://hrutishaa.github.io/customer-integration-agent-kit/** — watch an agent sync a flaky CRM API and a CSV export with retries, schema mapping and idempotent upserts, then see the end-to-end support-ticket scenario, the latest eval results and a deployment preflight report, right in your browser.
 
 [![CI](https://github.com/hrutishaa/customer-integration-agent-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/hrutishaa/customer-integration-agent-kit/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
@@ -34,7 +34,7 @@ flowchart LR
     H --> I
 ```
 
-## What works today (v0.7)
+## What works today (v0.8)
 
 | Piece | Highlights |
 |---|---|
@@ -50,6 +50,7 @@ flowchart LR
 | `agentkit.evals` | A golden set of 13 agent tasks for the sample Acme scenario (lookups, stage updates, upserts, CSV export, read-only and operator-denied writes, a prompt injection hidden in CRM data, a vague request, bulk and multi-resource tasks) and 10 hand-labeled mapping rows. Scores tool-call accuracy, tool selection precision/recall, argument accuracy, task success (end state + answer + safety), safety violations, and mapping field/record/rejection accuracy. Runs offline in CI with a deterministic rule-based mock model and fails the build below set thresholds; point `--model` at any OpenAI-compatible API to score a real model on the same tasks |
 | `agentkit.scenarios.acme_support` | The sample customer deployment, end to end: signed helpdesk webhooks (HMAC + durable dedup) → YAML mapping + Pydantic validation → CRM facts looked up by code → a **read-only** triage agent whose JSON answer is schema-checked and compared with a written priority policy (disagreements, bad answers and model outages are flagged `needs_review` and fall back to the policy) → unknown requesters upserted as CRM leads → `triaged_tickets.csv` plus a `rejected_tickets.csv` fix list. Re-delivering every webhook after a restart re-processes nothing |
 | Docker + mock customer API | `Dockerfile` (python:3.12-slim, runs as a non-root `agentkit` user, no secrets baked in) and `docker-compose.yml` that starts the mock Acme CRM as its own container (`python -m agentkit.mock.server`, `/healthz` health check, read-only filesystem) and runs the scenario against it over a real network with `--crm-url`. CI builds the image, runs the compose stack and checks the results |
+| Preflight + playbook | `python -m agentkit.preflight deploy/<customer>.yaml` checks a whole deployment before the first sync: required env vars (values never printed), literal secrets in the config, weak or placeholder webhook secrets, every connector's health with a 5 s fail-fast probe, each YAML mapping against a real sample export with a reject-rate limit, and writable state/export folders. Pass / warn / fail per line, `--json`, exit 1 on any failure so it can gate CI. [PLAYBOOK.md](PLAYBOOK.md) is the two-week checklist for a new customer built around it |
 
 ## Quickstart
 
@@ -215,6 +216,28 @@ python -m agentkit.scenarios.acme_support --crm-url http://127.0.0.1:8080
 
 The CRM token is a demo value (`ACME_CRM_TOKEN`, default `acme-demo-token`) and only works against the mock. At a real customer, swap `--crm-url` for their sandbox and pass the token through the environment or a secrets manager; `.env` files are ignored by git and by the Docker build.
 
+## Preflight: check a deployment before the first sync
+
+```bash
+python -m agentkit.preflight deploy/acme.example.yaml                 # exit 1 if anything fails
+python -m agentkit.preflight deploy/acme.example.yaml --offline --json preflight.json
+```
+
+One YAML file describes a customer deployment ([`deploy/acme.example.yaml`](deploy/acme.example.yaml)): which env vars must exist, the webhook secrets, the connectors, each mapping with a sample export, and the folders that must be writable. Preflight checks all of it in a couple of seconds:
+
+```
+Preflight for Acme Outdoor Co.
+  PASS  config / no literal secrets   secrets are referenced by env var
+  PASS  env / AGENTKIT_DEMO_CRM_TOKEN set
+  PASS  webhook / helpdesk            ACME_WEBHOOK_SECRET set, 64 chars
+  PASS  connector / crm               crm: healthy in 34 ms
+  WARN  mapping / contacts            5/6 rows mapped (17% rejected, limit 20%). Send the customer: record 4, field 'email': required value is missing or empty
+  PASS  output / ../run/exports       writable (will be created)
+8 passed, 2 warnings, 0 failed: ready to deploy
+```
+
+(Excerpt; the full run has 10 checks.) Secrets are only ever reported as set / not set and their length. CI starts the mock CRM and runs preflight against it on every push. The full first-two-weeks process is in [PLAYBOOK.md](PLAYBOOK.md).
+
 ## Evals
 
 ```bash
@@ -243,7 +266,7 @@ The two failures are task shapes the baseline does not know (bulk owner assignme
 
 ## Roadmap
 
-Next: a "deploying at a new customer" playbook. See [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
+All six milestones are done (v0.8). See [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

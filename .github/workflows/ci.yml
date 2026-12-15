@@ -20,6 +20,14 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: pytest -q
+      - name: Preflight the sample deployment against the mock CRM
+        env:
+          AGENTKIT_DEMO_CRM_TOKEN: acme-demo-token   # demo value, only valid for the mock
+        run: |
+          python -m agentkit.mock.server --port 8080 &
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8080/healthz && break; sleep 0.5; done
+          export ACME_WEBHOOK_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          python -m agentkit.preflight deploy/acme.example.yaml
       - name: Evals (golden tasks with the offline mock model, no API key)
         run: |
           set -o pipefail

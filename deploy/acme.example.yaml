@@ -1,0 +1,31 @@
+# Deployment file for the sample customer, Acme Outdoor Co.
+# Check it before the first real sync:
+#   python -m agentkit.preflight deploy/acme.example.yaml
+# Paths are relative to this file. Secrets are never written here: every token or
+# secret is named by the environment variable that holds it (*_env).
+customer: Acme Outdoor Co.
+
+env:
+  required: [AGENTKIT_DEMO_CRM_TOKEN, ACME_WEBHOOK_SECRET]
+
+webhooks:
+  helpdesk:
+    secret_env: ACME_WEBHOOK_SECRET
+    previous_secret_env: ACME_WEBHOOK_SECRET_PREVIOUS   # only during a rotation
+    min_secret_length: 32
+
+connectors:
+  crm:
+    type: crm
+    base_url: http://127.0.0.1:8080     # docker compose up mock-crm
+    token_env: AGENTKIT_DEMO_CRM_TOKEN
+  exports:
+    type: csv
+    root: samples
+
+mappings:
+  - file: ../examples/contacts.yaml
+    sample: samples/contacts_export.csv  # a real export from the customer, PII scrubbed
+    max_reject_rate: 0.2
+
+outputs: [../run/state, ../run/exports]

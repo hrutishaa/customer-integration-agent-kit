@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.8.0 (2026-12-14): Preflight + new-customer playbook (M6, done)
+
+- `agentkit.preflight` (`python -m agentkit.preflight deploy/<customer>.yaml`): checks a
+  deployment file before the first sync. Required env vars (reported as set / not set,
+  never their values), literal secrets in the config (any `*token*` / `*secret*` /
+  `*password*` key that is not `*_env`), webhook secrets that are missing, placeholders
+  like `changeme` or shorter than 32 chars, rotation without the previous secret (warn),
+  connector health with one attempt and a 5 s timeout, each mapping run against a sample
+  export with a `max_reject_rate`, and writable output folders. `--offline` skips network
+  checks, `--json` writes the report; exit codes 0 ready / 1 a check failed / 2 bad file.
+- `deploy/acme.example.yaml` + `deploy/samples/contacts_export.csv`: the sample
+  customer's deployment file, with one export row missing its email on purpose.
+- `PLAYBOOK.md`: "deploying at a new customer", from sandbox access to hand-off, with the
+  command that proves each step.
+- CI runs preflight against the mock CRM server on every push.
+- Live demo section 8 shows two real preflight runs (day one vs. fixed).
+- 14 new tests (200 total), including a check that no secret value ever reaches the
+  text or JSON report.
+
 ## 0.7.0 (2026-11-30): Docker + mock customer API (M6, part 2)
 
 - `Dockerfile`: python:3.12-slim image with the kit and its CLIs, running as a non-root

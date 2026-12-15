@@ -1,0 +1,155 @@
+{
+  "generated": "2026-12-14",
+  "command": "python -m agentkit.preflight deploy/acme.example.yaml",
+  "target": "mock Acme CRM (python -m agentkit.mock.server)",
+  "runs": [
+    {
+      "label": "Day one: CRM token not exported, webhook secret left as 'changeme'",
+      "report": {
+        "customer": "Acme Outdoor Co.",
+        "ok": false,
+        "counts": {
+          "pass": 5,
+          "warn": 2,
+          "fail": 3
+        },
+        "checks": [
+          {
+            "group": "config",
+            "name": "no literal secrets",
+            "status": "pass",
+            "detail": "secrets are referenced by env var"
+          },
+          {
+            "group": "env",
+            "name": "AGENTKIT_DEMO_CRM_TOKEN",
+            "status": "fail",
+            "detail": "not set (export it or add it to the secrets manager)"
+          },
+          {
+            "group": "env",
+            "name": "ACME_WEBHOOK_SECRET",
+            "status": "pass",
+            "detail": "set"
+          },
+          {
+            "group": "webhook",
+            "name": "helpdesk",
+            "status": "fail",
+            "detail": "ACME_WEBHOOK_SECRET is a placeholder value; generate one with: python -c \"import secrets; print(secrets.token_hex(32))\""
+          },
+          {
+            "group": "webhook",
+            "name": "helpdesk rotation",
+            "status": "warn",
+            "detail": "ACME_WEBHOOK_SECRET_PREVIOUS not set: only the current secret will verify"
+          },
+          {
+            "group": "connector",
+            "name": "crm",
+            "status": "fail",
+            "detail": "crm: cannot build: environment variable AGENTKIT_DEMO_CRM_TOKEN is not set"
+          },
+          {
+            "group": "connector",
+            "name": "exports",
+            "status": "pass",
+            "detail": "csv: healthy in 0 ms"
+          },
+          {
+            "group": "mapping",
+            "name": "contacts",
+            "status": "warn",
+            "detail": "5/6 rows mapped (17% rejected, limit 20%). Send the customer: record 4, field 'email': required value is missing or empty"
+          },
+          {
+            "group": "output",
+            "name": "../run/state",
+            "status": "pass",
+            "detail": "writable (will be created)"
+          },
+          {
+            "group": "output",
+            "name": "../run/exports",
+            "status": "pass",
+            "detail": "writable (will be created)"
+          }
+        ]
+      }
+    },
+    {
+      "label": "After exporting the token and generating a 64-char webhook secret",
+      "report": {
+        "customer": "Acme Outdoor Co.",
+        "ok": true,
+        "counts": {
+          "pass": 8,
+          "warn": 2,
+          "fail": 0
+        },
+        "checks": [
+          {
+            "group": "config",
+            "name": "no literal secrets",
+            "status": "pass",
+            "detail": "secrets are referenced by env var"
+          },
+          {
+            "group": "env",
+            "name": "AGENTKIT_DEMO_CRM_TOKEN",
+            "status": "pass",
+            "detail": "set"
+          },
+          {
+            "group": "env",
+            "name": "ACME_WEBHOOK_SECRET",
+            "status": "pass",
+            "detail": "set"
+          },
+          {
+            "group": "webhook",
+            "name": "helpdesk",
+            "status": "pass",
+            "detail": "ACME_WEBHOOK_SECRET set, 64 chars"
+          },
+          {
+            "group": "webhook",
+            "name": "helpdesk rotation",
+            "status": "warn",
+            "detail": "ACME_WEBHOOK_SECRET_PREVIOUS not set: only the current secret will verify"
+          },
+          {
+            "group": "connector",
+            "name": "crm",
+            "status": "pass",
+            "detail": "crm: healthy in 34 ms"
+          },
+          {
+            "group": "connector",
+            "name": "exports",
+            "status": "pass",
+            "detail": "csv: healthy in 0 ms"
+          },
+          {
+            "group": "mapping",
+            "name": "contacts",
+            "status": "warn",
+            "detail": "5/6 rows mapped (17% rejected, limit 20%). Send the customer: record 4, field 'email': required value is missing or empty"
+          },
+          {
+            "group": "output",
+            "name": "../run/state",
+            "status": "pass",
+            "detail": "writable (will be created)"
+          },
+          {
+            "group": "output",
+            "name": "../run/exports",
+            "status": "pass",
+            "detail": "writable (will be created)"
+          }
+        ]
+      }
+    }
+  ]
+}

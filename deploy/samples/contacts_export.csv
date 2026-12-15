@@ -1,0 +1,7 @@
+Email Address,First Name,Last Name,Phone,Company,Stage,Deal Value,Active?
+ ADA@Acme.com ,Ada,Lovelace,(555) 010-1234, Acme , Won ,"$1,200.50",yes
+grace@acme.com,Grace ,  Hopper,,,,,
+linus@initech.com,Linus,Park,,Initech,lead,800,N
+maya@trailhead.io,Maya,Chen,+1 555.010.9999,Trailhead,customer,0,true
+,Sam,Rivera,555-010-4444,Trailhead,lead,300,yes
+PETER@INITECH.COM,Peter,Gibbons,,Initech,CUSTOMER,"2,500",TRUE
