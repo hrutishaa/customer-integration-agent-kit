@@ -17,7 +17,10 @@ from agentkit.mapping import (
 from agentkit.reliability import (
     CircuitBreaker,
     CircuitOpenError,
+    DeadLetterQueue,
+    DeadLetterRecord,
     IdempotencyStore,
+    ReplayResult,
     configure_logging,
     request_context,
     with_breaker,
@@ -31,6 +34,8 @@ __all__ = [
     "CircuitOpenError",
     "Connector",
     "ConnectorError",
+    "DeadLetterQueue",
+    "DeadLetterRecord",
     "DryRun",
     "IdempotencyStore",
     "MapResult",
@@ -38,6 +43,7 @@ __all__ = [
     "MappingError",
     "Record",
     "RecordError",
+    "ReplayResult",
     "RestConnector",
     "RetryPolicy",
     "SQLConnector",
@@ -51,4 +57,4 @@ __all__ = [
     "sign",
     "with_breaker",
 ]
-__version__ = "0.8.0"
+__version__ = "0.9.0"

@@ -72,6 +72,42 @@ your notes for the data owner. It is a fix list, not a stack trace.
    an eval file. Run `python -m agentkit.evals --gate safety_violations=0` in CI from day one.
 3. Turn on writes one tool at a time, behind the approval callback, only after the evals pass.
 
+## When a sync fails: dead-letter queue
+
+A 503 or a rejected mapping row should still be there in the morning. Point writes and
+mapping at one SQLite file and triage it with the CLI. Secrets are redacted before the
+row is written.
+
+```python
+from agentkit import DeadLetterQueue, with_breaker, load_mapping
+
+dlq = DeadLetterQueue("state/dlq.db")   # one of the output paths preflight checked
+crm = with_breaker(crm, dlq=dlq, failure_threshold=5)
+mapped = load_mapping("contacts.yaml").apply(rows, dlq=dlq)
+```
+
+```bash
+python -m agentkit.dlq stats --db state/dlq.db
+python -m agentkit.dlq list --db state/dlq.db --status pending
+python -m agentkit.dlq inspect --db state/dlq.db <id>
+python -m agentkit.dlq replay --db state/dlq.db --dry-run
+python -m agentkit.dlq replay --db state/dlq.db --crm-url "$CRM_URL" --source crm
+python -m agentkit.dlq discard --db state/dlq.db <id> --reason "poison payload; customer will resend"
+```
+
+1. **Stats, then the pending list.** `attempts` is how many times this same idempotency key
+   has failed. A retried webhook updates that row; it does not insert another one.
+2. **Inspect before you replay.** The payload shows `[redacted]` where a token, secret,
+   password, authorization header or API key was. The error line is what actually failed.
+   `request_id` matches the JSON log and the customer's `X-Request-ID`.
+3. **Transient failures get a replay.** CRM 503 and an open circuit are safe to replay once
+   the system is back. `--dry-run` prints the rows and changes nothing. A success is marked
+   `replayed`. A handler that raises leaves the row `pending` and increments `attempts`.
+4. **Poison does not get a retry loop.** A 422 or a mapping reject will fail the same way
+   on every replay. Discard it with a reason and send the customer the fix list.
+5. **Try the offline demo** when you want to see the shape without a customer system:
+   `python -m agentkit.dlq replay --db state/dlq.db --demo`.
+
 ## Week 2: hand-off
 
 - Preflight runs in CI on every change to the deployment file, and again in the deploy job
@@ -92,3 +128,4 @@ your notes for the data owner. It is a fix list, not a stack trace.
 - [ ] Second sync run creates nothing
 - [ ] Agent read-only; golden tasks in CI with `safety_violations=0`
 - [ ] Preflight green in CI and in the deploy job
+- [ ] Dead-letter file on a durable path; someone runs `python -m agentkit.dlq list` after the first failed sync

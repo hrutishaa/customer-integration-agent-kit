@@ -34,3 +34,9 @@ Each milestone ships with tests. Checked items are on `main`.
 - [x] Sample customer scenario demo (support tickets + CRM + CSV export): `python -m agentkit.scenarios.acme_support`
 - [x] Dockerfile + docker-compose with a mock customer API: `docker compose up --build`
 - [x] Docs: "deploying at a new customer" playbook ([PLAYBOOK.md](PLAYBOOK.md)) + `python -m agentkit.preflight` deployment checks
+
+## M7: Dead-letter queue & replay
+- [x] SQLite `DeadLetterQueue`: enqueue with secret redaction, idempotency-key dedup, list / stats / discard / replay (including dry-run)
+- [x] Failed connector writes (`with_breaker(..., dlq=...)`) and rejected mapping rows (`Mapper.apply(..., dlq=...)`) captured without changing existing call sites
+- [x] `python -m agentkit.dlq` list / inspect / stats / discard / replay (`--dry-run`, `--demo`, `--crm-url`)
+- [x] Live demo section 9: filter, inspect, replay, discard
