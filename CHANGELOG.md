@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.9.0 (2026-12-21): Dead-letter queue & replay (M7)
+
+- `DeadLetterQueue` (`agentkit.reliability`): SQLite queue for failed webhook, CRM, mapping
+  and agent operations. Each row stores id, source, operation, redacted payload, error type
+  and message, attempts (starting at 1), status (`pending` / `replayed` / `discarded`),
+  timestamps, an optional discard reason, `request_id` (from the active `request_context`
+  when omitted) and an optional `idempotency_key`. A second enqueue of a key that is still
+  pending increments attempts and refreshes the error instead of inserting a duplicate.
+  Secrets are passed through the same `redact()` helper as the logs (`*token*`, `*secret*`,
+  `*password*`, `*authorization*`, `*api_key*`) before the INSERT, so they never touch the file.
+- `replay(handler)` runs matching pending rows. Success marks the row `replayed` and sets
+  `replayed_at`. An exception leaves it pending, increments attempts and records the failure
+  on `ReplayResult`. `dry_run=True` does not call the handler and does not write.
+  Already-replayed ids are skipped. `discard` requires a reason and refuses a replayed row.
+- `with_breaker(..., dlq=queue)` captures failed writes, including calls rejected because
+  the circuit is open. `Mapper.apply(..., dlq=queue)` captures rejected rows. Omit `dlq`
+  and every existing call site behaves as before.
+- `python -m agentkit.dlq`: `list`, `inspect`, `stats`, `discard`, `replay`. Replay supports
+  `--dry-run`, `--demo` (sample letters against the in-process mock Acme CRM) and
+  `--crm-url`. Exit 0 success, 1 missing record or replay failure, 2 bad arguments.
+- Live demo section 9 filters the sample queue, inspects a redacted payload and replays or
+  discards it. Transient CRM 503 and circuit-open events clear; a poison pill stays pending.
+- 17 new tests (217 total) cover redaction, dedup, replay, discard, request ids, the CLI
+  (including `--demo` and `--dry-run`) and both capture paths.
+
 ## 0.8.0 (2026-12-14): Preflight + new-customer playbook (M6, done)
 
 - `agentkit.preflight` (`python -m agentkit.preflight deploy/<customer>.yaml`): checks a

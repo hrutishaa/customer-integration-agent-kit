@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Customer Integration Agent Kit · Live Demo</title><link rel="stylesheet" href="style.css"></head><body>
 <header><h1>Customer Integration Agent Kit <span class="tag">live demo</span></h1>
-<p>Sample customer <b>Acme Outdoor Co.</b>: sync contacts from a flaky <b>mock CRM REST API</b> and a <b>CSV export</b> into one clean schema, with retries on 429/5xx, idempotent writes and a full agent log. Runs 100% in your browser, no keys.</p>
+<p>Sample customer <b>Acme Outdoor Co.</b>: sync contacts from a flaky <b>mock CRM REST API</b> and a <b>CSV export</b> into one clean schema, with retries on 429/5xx, idempotent writes and a full agent log. Failed calls land in a dead-letter queue you can inspect, replay and discard. Runs 100% in your browser, no keys.</p>
 <p><a href="https://github.com/hrutishaa/customer-integration-agent-kit">View source on GitHub →</a></p></header>
 <section class="controls">
 <label>CRM failure rate <input id="fail" type="range" min="0" max="80" value="40"> <span id="failv">40%</span></label>
@@ -14,6 +14,17 @@
 <div class="card wide"><h2>4 · Agent sync log</h2><div id="stats"></div><pre id="log"></pre></div>
 <div class="card wide"><h2>5 · Resulting records (warehouse)</h2><table id="out"></table></div>
 <div class="card wide"><h2>6 · Evals: golden tasks + mapping cases <code>python -m agentkit.evals</code></h2><p class="dim" id="evalmodel">Loading eval-results.json…</p><div id="evalstats"></div><table id="evals"></table></div>
-<div class="card wide"><h2>7 · Sample customer scenario: support tickets → CRM → CSV <code>python -m agentkit.scenarios.acme_support</code></h2><p class="dim" id="scenmodel">Loading scenario-results.json…</p><p class="dim">Signed helpdesk webhooks → HMAC check + durable dedup → YAML mapping + validation → read-only triage agent checked against a written policy → unknown requesters upserted as CRM leads → <code>triaged_tickets.csv</code> + a fix list for bad payloads. Then the process restarts and the helpdesk re-sends everything.</p><p class="dim">Run it yourself against a mock CRM container: <code>docker compose up --build</code> (same results over a real network).</p><div id="scenstats"></div><table id="scendel"></table><table id="scentix"></table></div><div class="card wide"><h2>8 · Deployment preflight <code>python -m agentkit.preflight deploy/acme.example.yaml</code></h2><p class="dim" id="pfmeta">Loading preflight-results.json…</p><p class="dim">Before the first sync at a new customer: env vars, secrets, connector health, mappings against a real export, writable folders. Secrets show only as set / not set and their length. Exit 1 on any FAIL, so it can gate a deploy.</p><div id="pfruns"></div></div></div>
-<footer>Sections 6 and 7 are the real Python output, regenerated and checked by CI. Sections 1-5 mirror the Python <code>RestConnector</code> (exponential backoff, Retry-After) and <code>CSVConnector</code> (column allow-list) in <code>agentkit/</code>. MIT licensed.</footer>
+<div class="card wide"><h2>7 · Sample customer scenario: support tickets → CRM → CSV <code>python -m agentkit.scenarios.acme_support</code></h2><p class="dim" id="scenmodel">Loading scenario-results.json…</p><p class="dim">Signed helpdesk webhooks → HMAC check + durable dedup → YAML mapping + validation → read-only triage agent checked against a written policy → unknown requesters upserted as CRM leads → <code>triaged_tickets.csv</code> + a fix list for bad payloads. Then the process restarts and the helpdesk re-sends everything.</p><p class="dim">Run it yourself against a mock CRM container: <code>docker compose up --build</code> (same results over a real network).</p><div id="scenstats"></div><table id="scendel"></table><table id="scentix"></table></div><div class="card wide"><h2>8 · Deployment preflight <code>python -m agentkit.preflight deploy/acme.example.yaml</code></h2><p class="dim" id="pfmeta">Loading preflight-results.json…</p><p class="dim">Before the first sync at a new customer: env vars, secrets, connector health, mappings against a real export, writable folders. Secrets show only as set / not set and their length. Exit 1 on any FAIL, so it can gate a deploy.</p><div id="pfruns"></div></div>
+<div class="card wide"><h2>9 · Dead-Letter Queue &amp; Replay <code>python -m agentkit.dlq</code></h2>
+<p class="dim" id="dlqmeta">Loading dlq-results.json…</p>
+<p class="dim">Failed CRM writes, webhook handlers and mapping rows wait here with secrets already redacted. Replay succeeds for a transient CRM 503 or an open circuit. A poison pill stays pending and its attempt count goes up; discard it with a reason.</p>
+<div id="dlqstats"></div>
+<div class="dlqbar">
+<label>Status <select id="dlqstatus"><option value="">all</option><option value="pending" selected>pending</option><option value="replayed">replayed</option><option value="discarded">discarded</option></select></label>
+<label>Source <select id="dlqsource"><option value="">all</option></select></label>
+</div>
+<p id="dlqnote" class="dim"></p>
+<table id="dlqtable"></table>
+<div id="dlqinspect"></div></div></div>
+<footer>Sections 6–8 are real Python output, regenerated and checked by CI. Section 9 loads <code>dlq-results.json</code> (same shape as <code>python -m agentkit.dlq list --json</code>) and replays it in the browser. Sections 1–5 mirror the Python <code>RestConnector</code> and <code>CSVConnector</code>. MIT licensed.</footer>
 <script src="app.js"></script></body></html>

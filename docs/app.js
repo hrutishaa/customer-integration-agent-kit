@@ -60,3 +60,56 @@ fetch("preflight-results.json").then(r=>r.json()).then(d=>{const cls={pass:"ok",
  $("pfmeta").textContent=`Real runs of ${d.command} against the ${d.target} · ${d.generated}`;
  $("pfruns").innerHTML=d.runs.map(x=>{const c=x.report.counts;return `<h3>${esc(x.label)}</h3><div class="pfstats"><span class="ok">pass ${c.pass}</span><span class="warn">warn ${c.warn}</span><span class="err">fail ${c.fail}</span><span class="${x.report.ok?"ok":"err"}">${x.report.ok?"ready to deploy":"not ready"}</span></div><table><tr><th>status</th><th>check</th><th>detail</th></tr>`+x.report.checks.map(k=>`<tr><td class="${cls[k.status]}">${k.status.toUpperCase()}</td><td>${esc(k.group)} / ${esc(k.name)}</td><td>${esc(k.detail)}</td></tr>`).join("")+"</table>"}).join("")})
  .catch(()=>$("pfmeta").textContent="Preflight results unavailable.");
+
+let dlqRecs=[],dlqSelected=null;
+function dlqPoison(r){return !!(r.payload&&r.payload.poison)||r.source==="mapping"}
+function dlqNote(msg,cls){const n=$("dlqnote");if(!n)return;n.className=cls||"dim";n.textContent=msg}
+function dlqFiltered(){
+ const status=$("dlqstatus").value,source=$("dlqsource").value;
+ return dlqRecs.filter(r=>(!status||r.status===status)&&(!source||r.source===source))}
+function renderDlq(){
+ const c={pending:0,replayed:0,discarded:0};
+ dlqRecs.forEach(r=>{if(c[r.status]!==undefined)c[r.status]++});
+ $("dlqstats").innerHTML=[["pending",c.pending,"warn"],["replayed",c.replayed,"ok"],["discarded",c.discarded,"dim"],["total",dlqRecs.length,""]].map(([k,v,s])=>`<span class="${s}">${k} ${v}</span>`).join("");
+ const rows=dlqFiltered();
+ $("dlqtable").innerHTML="<tr><th>id</th><th>status</th><th>source</th><th>operation</th><th>attempts</th><th>error</th><th></th></tr>"+
+  (rows.map(r=>`<tr class="${r.id===dlqSelected?"sel":""}" data-dlq-id="${esc(r.id)}"><td>${esc(r.id)}</td><td class="${r.status==="replayed"?"ok":r.status==="discarded"?"dim":"warn"}">${esc(r.status)}</td><td>${esc(r.source)}</td><td>${esc(r.operation)}</td><td>${r.attempts}</td><td>${esc(r.error_type)}: ${esc(r.error_message)}</td><td>${r.status==="pending"?`<button type="button" data-replay="${esc(r.id)}">Replay</button>`:""}</td></tr>`).join("")
+   ||`<tr><td colspan="7" class="dim">No events for this filter.</td></tr>`);
+ $("dlqtable").querySelectorAll("tr[data-dlq-id]").forEach(tr=>{tr.onclick=ev=>{if(ev.target.closest("button"))return;dlqSelected=tr.dataset.dlqId;renderDlq()}});
+ $("dlqtable").querySelectorAll("button[data-replay]").forEach(btn=>{btn.onclick=()=>dlqReplay(btn.dataset.replay)});
+ renderDlqInspect()}
+function renderDlqInspect(){
+ const r=dlqRecs.find(x=>x.id===dlqSelected),box=$("dlqinspect");
+ if(!r){box.innerHTML='<p class="dim">Select a row to inspect the redacted payload, error, request id and attempts.</p>';return}
+ const when=`created ${esc(r.created_at)} · last attempt ${esc(r.last_attempt_at)}`+(r.replayed_at?` · replayed ${esc(r.replayed_at)}`:"")+(r.discard_reason?` · discard: ${esc(r.discard_reason)}`:"");
+ box.innerHTML=`<h3>${esc(r.id)}</h3><p><b class="${r.status==="replayed"?"ok":r.status==="discarded"?"dim":"warn"}">${esc(r.status)}</b> · ${esc(r.source)} / ${esc(r.operation)} · attempts ${r.attempts}${r.request_id?` · request_id <code>${esc(r.request_id)}</code>`:""}${r.idempotency_key?` · idempotency_key <code>${esc(r.idempotency_key)}</code>`:""}</p><p class="${r.status==="pending"?"err":"dim"}">${esc(r.error_type)}: ${esc(r.error_message)}</p><p class="dim">${when}</p><pre>${esc(JSON.stringify(r.payload,null,2))}</pre>`+
+  (r.status==="pending"?`<div class="dlq-actions"><button type="button" id="dlqreplay">Replay</button><input id="dlqreason" placeholder="Discard reason" aria-label="Discard reason"><button type="button" class="ghost" id="dlqdiscard">Discard</button></div>`:"");
+ if(r.status==="pending"){$("dlqreplay").onclick=()=>dlqReplay(r.id);$("dlqdiscard").onclick=()=>dlqDiscard(r.id)}}
+function dlqReplay(id){
+ const r=dlqRecs.find(x=>x.id===id);
+ if(!r||r.status!=="pending"){dlqNote("Only a pending event can be replayed.","warn");return}
+ const now=new Date().toISOString();
+ if(dlqPoison(r)){
+  r.attempts+=1;r.last_attempt_at=now;r.error_type="ConnectorError";
+  r.error_message="poison pill: payload rejected on replay";
+  dlqNote("Replay failed: the poison pill stays pending. Discard it with a reason, or fix the payload upstream.","err")}
+ else{
+  r.status="replayed";r.replayed_at=now;r.last_attempt_at=now;
+  dlqNote("Replayed. A transient CRM 503 or an open circuit clears once the handler succeeds.","ok")}
+ dlqSelected=id;renderDlq()}
+function dlqDiscard(id){
+ const r=dlqRecs.find(x=>x.id===id);
+ const reason=($("dlqreason")&&$("dlqreason").value||"").trim();
+ if(!r||r.status!=="pending"){dlqNote("Only a pending event can be discarded.","warn");return}
+ if(!reason){dlqNote("A discard reason is required.","warn");return}
+ r.status="discarded";r.discard_reason=reason;
+ dlqNote("Discarded.","dim");dlqSelected=id;renderDlq()}
+fetch("dlq-results.json").then(r=>r.json()).then(d=>{
+ dlqRecs=d.records||[];
+ $("dlqmeta").textContent=`Sample queue from ${d.command} · ${d.generated} · secrets are [redacted] before they are stored`;
+ const sources=[...new Set(dlqRecs.map(r=>r.source))].sort();
+ $("dlqsource").innerHTML='<option value="">all</option>'+sources.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join("");
+ $("dlqstatus").onchange=renderDlq;$("dlqsource").onchange=renderDlq;
+ const poison=dlqRecs.find(dlqPoison);
+ dlqSelected=poison?poison.id:(dlqRecs[0]&&dlqRecs[0].id);
+ renderDlq()}).catch(()=>{$("dlqmeta").textContent="Dead-letter sample unavailable."});

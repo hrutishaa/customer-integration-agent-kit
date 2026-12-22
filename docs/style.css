@@ -11,3 +11,10 @@ footer{margin-top:20px;color:#8b949e;font-size:13px}
 #evalstats{display:flex;flex-wrap:wrap;gap:18px;margin-bottom:8px;font-weight:600}
 #scenstats{display:flex;flex-wrap:wrap;gap:18px;margin:8px 0;font-weight:600}#scendel{margin-bottom:12px}
 .pfstats{display:flex;gap:18px;margin:6px 0;font-weight:600}
+#dlqstats{display:flex;flex-wrap:wrap;gap:18px;margin:8px 0;font-weight:600}
+.dlqbar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:8px 0}
+.dlqbar select,.dlq-actions input{background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:6px 8px}
+#dlqtable tr[data-dlq-id]{cursor:pointer}#dlqtable tr.sel{background:#1c2b3a}
+#dlqtable button{padding:4px 8px;font-size:12px}
+#dlqinspect{margin-top:12px}#dlqinspect pre{max-height:220px}
+.dlq-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}

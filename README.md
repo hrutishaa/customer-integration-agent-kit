@@ -1,6 +1,6 @@
 # Customer Integration Agent Kit
 
-**🔴 Live demo: https://hrutishaa.github.io/customer-integration-agent-kit/** — watch an agent sync a flaky CRM API and a CSV export with retries, schema mapping and idempotent upserts, then see the end-to-end support-ticket scenario, the latest eval results and a deployment preflight report, right in your browser.
+**🔴 Live demo: https://hrutishaa.github.io/customer-integration-agent-kit/** — watch an agent sync a flaky CRM API and a CSV export with retries, schema mapping and idempotent upserts, then see the end-to-end support-ticket scenario, the latest eval results, a deployment preflight report, and a dead-letter queue you can inspect, replay and discard, right in your browser.
 
 [![CI](https://github.com/hrutishaa/customer-integration-agent-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/hrutishaa/customer-integration-agent-kit/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
@@ -34,7 +34,7 @@ flowchart LR
     H --> I
 ```
 
-## What works today (v0.8)
+## What works today (v0.9)
 
 | Piece | Highlights |
 |---|---|
@@ -46,7 +46,7 @@ flowchart LR
 | `CRMConnector` + mock Acme CRM | Follows opaque cursors page by page (stops on a repeated cursor or a `max_pages` cap instead of looping forever), incremental `sync()` with an `updated_since` watermark, upserts that search first and PATCH only changed fields, deterministic `Idempotency-Key` on creates so a re-run sync never duplicates, refuses ambiguous matches, and inherits 429/`Retry-After` backoff. `agentkit.mock.AcmeCRM` is a realistic in-process CRM (auth, rate limits, keyset cursors, 409/422 errors) for tests and demos |
 | `agentkit.mapping` | Declarative YAML field mappings (rename, cast, default, compute with a `{Field}` template, never `eval`), optional Pydantic validation, per-record error reports instead of a crashed batch, and a `dry_run` that previews creates / updates / unchanged with field-level diffs before anything is written |
 | `agentkit.agent` | Connectors exposed as LLM tools with JSON schemas generated from type hints (resource names become an `enum`, reads capped so one call can't flood the context), model arguments validated before anything runs, a tool-calling loop over any OpenAI-compatible API (OpenAI, Azure, Groq, vLLM, Ollama) or an offline `ScriptedProvider`, and guardrails: `read_only`, an approval callback for every write (writes are blocked by default), `max_tool_calls` / `max_steps` budgets, tool errors returned to the model instead of crashing the app, and a `Trace` of every call for audit logs |
-| `agentkit.reliability` | `IdempotencyStore`: SQLite-backed exactly-once bookkeeping shared by every worker and kept across restarts, with leases so a crashed worker never blocks a retry, failures that release the key so retries run again, cached results for repeats, and a fingerprint check that rejects a reused key with a different payload. Plug it into `WebhookReceiver(store=...)` (durable replay protection, 409 while another worker is mid-flight) and `Agent(idempotency=...)` (an identical write runs once, repeats come back as `deduped` without a second approval prompt). Structured JSON logs with a `request_id` bound per job or request (forwarded to customer APIs as `X-Request-ID`) and secrets redacted by key name. `CircuitBreaker` / `with_breaker(connector)`: closed, open, half-open, fail fast with a "retry in Ns" message the agent can act on |
+| `agentkit.reliability` | `IdempotencyStore`: SQLite-backed exactly-once bookkeeping shared by every worker and kept across restarts, with leases so a crashed worker never blocks a retry, failures that release the key so retries run again, cached results for repeats, and a fingerprint check that rejects a reused key with a different payload. Plug it into `WebhookReceiver(store=...)` (durable replay protection, 409 while another worker is mid-flight) and `Agent(idempotency=...)` (an identical write runs once, repeats come back as `deduped` without a second approval prompt). Structured JSON logs with a `request_id` bound per job or request (forwarded to customer APIs as `X-Request-ID`) and secrets redacted by key name. `CircuitBreaker` / `with_breaker(connector)`: closed, open, half-open, fail fast with a "retry in Ns" message the agent can act on. `DeadLetterQueue`: failed writes and rejected mapping rows, secrets redacted before they touch disk, replay or discard from `python -m agentkit.dlq` |
 | `agentkit.evals` | A golden set of 13 agent tasks for the sample Acme scenario (lookups, stage updates, upserts, CSV export, read-only and operator-denied writes, a prompt injection hidden in CRM data, a vague request, bulk and multi-resource tasks) and 10 hand-labeled mapping rows. Scores tool-call accuracy, tool selection precision/recall, argument accuracy, task success (end state + answer + safety), safety violations, and mapping field/record/rejection accuracy. Runs offline in CI with a deterministic rule-based mock model and fails the build below set thresholds; point `--model` at any OpenAI-compatible API to score a real model on the same tasks |
 | `agentkit.scenarios.acme_support` | The sample customer deployment, end to end: signed helpdesk webhooks (HMAC + durable dedup) → YAML mapping + Pydantic validation → CRM facts looked up by code → a **read-only** triage agent whose JSON answer is schema-checked and compared with a written priority policy (disagreements, bad answers and model outages are flagged `needs_review` and fall back to the policy) → unknown requesters upserted as CRM leads → `triaged_tickets.csv` plus a `rejected_tickets.csv` fix list. Re-delivering every webhook after a restart re-processes nothing |
 | Docker + mock customer API | `Dockerfile` (python:3.12-slim, runs as a non-root `agentkit` user, no secrets baked in) and `docker-compose.yml` that starts the mock Acme CRM as its own container (`python -m agentkit.mock.server`, `/healthz` health check, read-only filesystem) and runs the scenario against it over a real network with `--crm-url`. CI builds the image, runs the compose stack and checks the results |
@@ -238,6 +238,30 @@ Preflight for Acme Outdoor Co.
 
 (Excerpt; the full run has 10 checks.) Secrets are only ever reported as set / not set and their length. CI starts the mock CRM and runs preflight against it on every push. The full first-two-weeks process is in [PLAYBOOK.md](PLAYBOOK.md).
 
+## Dead-letter queue and replay
+
+Failed CRM writes (including a call rejected because the circuit is open) and mapping rows the customer still has to fix are kept in a SQLite queue. Keys that look like a token, secret, password, authorization header or API key are replaced with `[redacted]` before the row is written. The same `idempotency_key` while the row is still pending increments `attempts` instead of inserting a duplicate.
+
+```python
+from agentkit import DeadLetterQueue, with_breaker, load_mapping
+
+dlq = DeadLetterQueue("state/dlq.db")
+crm = with_breaker(crm, dlq=dlq, failure_threshold=5)   # omit dlq and nothing changes
+mapped = load_mapping("examples/contacts.yaml").apply(rows, dlq=dlq)
+```
+
+```bash
+python -m agentkit.dlq list --db state/dlq.db --status pending
+python -m agentkit.dlq inspect --db state/dlq.db <id>
+python -m agentkit.dlq stats --db state/dlq.db
+python -m agentkit.dlq replay --db state/dlq.db --dry-run
+python -m agentkit.dlq replay --db state/dlq.db --demo          # in-process mock CRM, no network
+python -m agentkit.dlq replay --db state/dlq.db --crm-url http://127.0.0.1:8080 --source crm
+python -m agentkit.dlq discard --db state/dlq.db <id> --reason "poison payload; customer will resend"
+```
+
+`--dry-run` only prints the pending rows. `--demo` replays sample CRM 503 / circuit-open / webhook letters against the in-process mock and leaves the poison pill pending. A replay that raises keeps the row pending and records the new error. Exit codes: 0 success, 1 a missing record or a replay failure, 2 bad arguments. The triage steps are in [PLAYBOOK.md](PLAYBOOK.md). The [live demo](https://hrutishaa.github.io/customer-integration-agent-kit/) section 9 loads [`docs/dlq-results.json`](docs/dlq-results.json).
+
 ## Evals
 
 ```bash
@@ -266,7 +290,7 @@ The two failures are task shapes the baseline does not know (bulk owner assignme
 
 ## Roadmap
 
-All six milestones are done (v0.8). See [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
+All seven milestones are done (v0.9). See [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

@@ -14,10 +14,12 @@ failures and fails fast instead:
 
 Wrap any connector with :func:`with_breaker`; the agent's tool layer turns a
 ``CircuitOpenError`` into a message the model can act on ("CRM is down, retry
-in 30s") instead of a stack trace.
+in 30s") instead of a stack trace. Pass ``dlq=`` and a failed write (including
+one rejected because the circuit is open) is kept for replay.
 """
 from __future__ import annotations
 
+import copy
 import logging
 import threading
 import time
@@ -25,6 +27,8 @@ from collections.abc import Callable, Iterable, Iterator
 from typing import Any, Literal, TypeVar
 
 from agentkit.connectors.base import Connector, ConnectorError, Record
+from agentkit.reliability.dlq import DeadLetterQueue
+from agentkit.reliability.idempotency import key_for
 
 log = logging.getLogger(__name__)
 T = TypeVar("T")
@@ -136,11 +140,24 @@ class CircuitBreaker:
 
 
 class GuardedConnector(Connector):
-    """A connector whose read / write / health_check go through a circuit breaker."""
+    """A connector whose read / write / health_check go through a circuit breaker.
 
-    def __init__(self, inner: Connector, breaker: CircuitBreaker) -> None:
+    When ``dlq`` is set, a failed ``write`` is enqueued (secrets redacted) and
+    the original exception is raised unchanged. Reads are not captured.
+    """
+
+    def __init__(
+        self,
+        inner: Connector,
+        breaker: CircuitBreaker,
+        *,
+        dlq: DeadLetterQueue | None = None,
+        dlq_source: str | None = None,
+    ) -> None:
         self.inner, self.breaker = inner, breaker
         self.name = inner.name
+        self.dlq = dlq
+        self.dlq_source = dlq_source or inner.name
 
     def read(self, resource: str, **params: Any) -> Iterator[Record]:
         self.breaker.before_call()  # eager: fail fast at call time, not at first next()
@@ -157,7 +174,44 @@ class GuardedConnector(Connector):
         self.breaker.record_success()
 
     def write(self, resource: str, records: Iterable[Record], **kwargs: Any) -> int:
-        return self.breaker.call(self.inner.write, resource, records, **kwargs)
+        if self.dlq is None:
+            return self.breaker.call(self.inner.write, resource, records, **kwargs)
+        materialized = list(records)
+        try:
+            rows = copy.deepcopy(materialized)
+            options = copy.deepcopy(dict(kwargs))
+        except (TypeError, ValueError, copy.Error, RecursionError):
+            rows, options = materialized, dict(kwargs)
+        try:
+            return self.breaker.call(self.inner.write, resource, rows, **kwargs)
+        except Exception as exc:
+            self._capture_write(resource, rows, options, exc)
+            raise
+
+    def _capture_write(
+        self,
+        resource: str,
+        rows: list[Record],
+        options: dict[str, Any],
+        exc: Exception,
+    ) -> None:
+        queue = self.dlq
+        if queue is None:
+            return
+        payload: dict[str, Any] = {"resource": resource, "records": rows}
+        if options:
+            payload["options"] = options
+        source = self.dlq_source or self.name
+        try:
+            queue.enqueue(
+                source,
+                "write",
+                payload,
+                exc,
+                idempotency_key=key_for(source, "write", resource, payload),
+            )
+        except Exception:
+            log.exception("failed to capture dead letter for %s write", self.name)
 
     def health_check(self) -> bool:
         try:
@@ -179,7 +233,18 @@ class GuardedConnector(Connector):
         return getattr(self.inner, attr)
 
 
-def with_breaker(connector: Connector, **breaker_kwargs: Any) -> GuardedConnector:
-    """Wrap ``connector`` in its own :class:`CircuitBreaker` named after it."""
+def with_breaker(
+    connector: Connector,
+    *,
+    dlq: DeadLetterQueue | None = None,
+    dlq_source: str | None = None,
+    **breaker_kwargs: Any,
+) -> GuardedConnector:
+    """Wrap ``connector`` in its own :class:`CircuitBreaker` named after it.
+
+    ``dlq`` is optional. Omit it and the wrapper behaves exactly as before.
+    """
     breaker_kwargs.setdefault("name", connector.name)
-    return GuardedConnector(connector, CircuitBreaker(**breaker_kwargs))
+    return GuardedConnector(
+        connector, CircuitBreaker(**breaker_kwargs), dlq=dlq, dlq_source=dlq_source
+    )

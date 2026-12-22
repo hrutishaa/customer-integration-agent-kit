@@ -1,0 +1,156 @@
+{
+  "generated": "2026-12-21",
+  "command": "python -m agentkit.dlq list --db state/dlq.db --json",
+  "note": "Sample dead letters. Secrets were redacted before they were stored.",
+  "records": [
+    {
+      "id": "dlq_c65f22bbaf13",
+      "source": "mapping",
+      "operation": "contacts",
+      "payload": {
+        "errors": [
+          {
+            "field": "email",
+            "message": "required value is missing or empty"
+          }
+        ],
+        "index": 4,
+        "poison": true,
+        "row": {
+          "Email Address": "",
+          "Name": "No Email",
+          "token": "[redacted]"
+        }
+      },
+      "error_type": "ValueError",
+      "error_message": "email: required value is missing or empty",
+      "attempts": 1,
+      "status": "pending",
+      "created_at": "2026-12-21T12:00:04.000+00:00",
+      "last_attempt_at": "2026-12-21T12:00:04.000+00:00",
+      "replayed_at": null,
+      "discard_reason": null,
+      "request_id": "req-demo-mapping",
+      "idempotency_key": "demo:mapping:contacts:4"
+    },
+    {
+      "id": "dlq_0c6cd58063f3",
+      "source": "webhook",
+      "operation": "ticket.created",
+      "payload": {
+        "data": {
+          "ticket_id": 9001
+        },
+        "headers": {
+          "Authorization": "[redacted]",
+          "content-type": "application/json"
+        },
+        "id": "evt_demo_1",
+        "type": "ticket.created"
+      },
+      "error_type": "TimeoutError",
+      "error_message": "handler timed out calling CRM",
+      "attempts": 1,
+      "status": "pending",
+      "created_at": "2026-12-21T12:00:03.000+00:00",
+      "last_attempt_at": "2026-12-21T12:00:03.000+00:00",
+      "replayed_at": null,
+      "discard_reason": null,
+      "request_id": "req-demo-webhook",
+      "idempotency_key": "demo:webhook:evt-1"
+    },
+    {
+      "id": "dlq_1f99be7ca7bf",
+      "source": "crm",
+      "operation": "write",
+      "payload": {
+        "password": "[redacted]",
+        "poison": true,
+        "records": [
+          {
+            "email": "poison@example.com",
+            "name": "Poison Pill",
+            "ssn": "000-00-0000"
+          }
+        ],
+        "resource": "contacts"
+      },
+      "error_type": "ConnectorError",
+      "error_message": "POST /v1/contacts -> HTTP 422: unknown fields: ['ssn']",
+      "attempts": 1,
+      "status": "pending",
+      "created_at": "2026-12-21T12:00:02.000+00:00",
+      "last_attempt_at": "2026-12-21T12:00:02.000+00:00",
+      "replayed_at": null,
+      "discard_reason": null,
+      "request_id": "req-demo-poison",
+      "idempotency_key": "demo:crm:poison"
+    },
+    {
+      "id": "dlq_b1b1ad9bd811",
+      "source": "crm",
+      "operation": "write",
+      "payload": {
+        "records": [
+          {
+            "company": "Ridgeline",
+            "email": "luis.ortega@ridgeline.example",
+            "name": "Luis Ortega"
+          }
+        ],
+        "resource": "contacts",
+        "upsert_on": "email"
+      },
+      "error_type": "CircuitOpenError",
+      "error_message": "crm circuit is open after repeated failures; retry in 30s",
+      "attempts": 1,
+      "status": "pending",
+      "created_at": "2026-12-21T12:00:01.000+00:00",
+      "last_attempt_at": "2026-12-21T12:00:01.000+00:00",
+      "replayed_at": null,
+      "discard_reason": null,
+      "request_id": "req-demo-circuit",
+      "idempotency_key": "demo:crm:circuit-open"
+    },
+    {
+      "id": "dlq_8f2ee5ad011a",
+      "source": "crm",
+      "operation": "write",
+      "payload": {
+        "api_key": "[redacted]",
+        "records": [
+          {
+            "company": "Trailhead",
+            "email": "maya.chen@trailhead.example",
+            "name": "Maya Chen"
+          }
+        ],
+        "resource": "contacts",
+        "upsert_on": "email"
+      },
+      "error_type": "ConnectorError",
+      "error_message": "POST /v1/contacts -> HTTP 503: {\"error\": \"unavailable\"}",
+      "attempts": 1,
+      "status": "pending",
+      "created_at": "2026-12-21T12:00:00.000+00:00",
+      "last_attempt_at": "2026-12-21T12:00:00.000+00:00",
+      "replayed_at": null,
+      "discard_reason": null,
+      "request_id": "req-demo-503",
+      "idempotency_key": "demo:crm:503"
+    }
+  ],
+  "stats": {
+    "total": 5,
+    "by_status": {
+      "pending": 5,
+      "replayed": 0,
+      "discarded": 0
+    },
+    "by_source": {
+      "crm": 3,
+      "mapping": 1,
+      "webhook": 1
+    }
+  }
+}

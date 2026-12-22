@@ -251,13 +251,22 @@ class Mapper:
         return (None, errors) if errors else (out, [])
 
     # -- batches ------------------------------------------------------------
-    def apply(self, rows: Iterable[MappingABC[str, Any]]) -> MapResult:
+    def apply(self, rows: Iterable[MappingABC[str, Any]], *, dlq: Any = None) -> MapResult:
+        """Map every row. Pass ``dlq`` to keep each rejected row for replay.
+
+        Callers that omit ``dlq`` get the same result as before. One rejected
+        row becomes one dead letter (source ``mapping``); good rows are not stored.
+        """
         result = MapResult()
         for i, row in enumerate(rows):
             rec, errs = self.map_record(row, i)
             if rec is None:
                 result.errors += errs
                 result.skipped.append(i)
+                if dlq is not None:
+                    from agentkit.reliability.dlq import capture_mapping_error
+
+                    capture_mapping_error(dlq, self.name, i, row, errs)
             else:
                 result.records.append(rec)
         return result
