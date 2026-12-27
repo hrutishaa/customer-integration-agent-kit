@@ -9,6 +9,9 @@ non-zero exit code, so it can gate a deploy in CI::
     python -m agentkit.preflight deploy/acme.example.yaml
     python -m agentkit.preflight deploy/acme.example.yaml --json preflight.json --offline
 
+A mapping entry may set ``drift: true`` (optional ``baseline``, ``null_jump``) to
+also run ``agentkit.drift`` on the same sample.
+
 Secrets are never printed: the report says whether a variable is set and how long a
 secret is, never its value. A literal secret in the deployment file is itself a failure.
 """
@@ -30,7 +33,8 @@ from agentkit.connectors.base import Connector, ConnectorError
 from agentkit.connectors.crm import CRMConnector
 from agentkit.connectors.csv_connector import CSVConnector
 from agentkit.connectors.rest import RestConnector, RetryPolicy
-from agentkit.mapping import MappingError, load_mapping
+from agentkit.drift import DriftError, detect_drift, load_records
+from agentkit.mapping import Mapper, MappingError, load_mapping
 
 Status = Literal["pass", "warn", "fail"]
 SECRET_WORDS = ("token", "secret", "password", "api_key", "apikey")
@@ -233,6 +237,39 @@ def check_mappings(maps: list[dict[str, Any]], base: Path, report: Report) -> No
             report.add("mapping", name, "warn", f"{detail}. Send the customer: {first}")
         else:
             report.add("mapping", name, "pass", detail)
+        _check_mapping_drift(spec, mapper, rows, sample_path, base, report)
+
+
+def _check_mapping_drift(spec: dict[str, Any], mapper: Mapper, rows: list[Any],
+                         sample_path: Path, base: Path, report: Report) -> None:
+    """Optional ``drift: true`` (or a small dict) on a mapping entry."""
+    cfg = spec.get("drift")
+    if not cfg:
+        return
+    opts = cfg if isinstance(cfg, dict) else {}
+    name = Path(spec.get("file", "?")).stem
+    baseline_rows = None
+    baseline_label = None
+    raw_base = opts.get("baseline")
+    if raw_base:
+        try:
+            baseline_rows = load_records(base / raw_base)
+            baseline_label = str(raw_base)
+        except DriftError as err:
+            report.add("drift", name, "fail", f"cannot read baseline {raw_base}: {err}")
+            return
+    drift = detect_drift(mapper, rows, sample=sample_path.name,
+                         baseline_rows=baseline_rows, baseline=baseline_label,
+                         null_jump=float(opts.get("null_jump", 0.25)))
+    first = "; ".join(f"{f.kind} {f.field}" for f in (drift.breaking or drift.warnings)[:3])
+    if drift.breaking:
+        report.add("drift", name, "fail",
+                   f"{len(drift.breaking)} breaking, {len(drift.warnings)} warnings. {first}")
+    elif drift.warnings:
+        report.add("drift", name, "warn",
+                   f"{len(drift.warnings)} warnings. {first}")
+    else:
+        report.add("drift", name, "pass", "export matches the mapping")
 
 
 def check_outputs(paths: list[str], base: Path, report: Report) -> None:

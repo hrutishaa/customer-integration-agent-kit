@@ -1,6 +1,6 @@
 # Customer Integration Agent Kit
 
-**🔴 Live demo: https://hrutishaa.github.io/customer-integration-agent-kit/** — watch an agent sync a flaky CRM API and a CSV export with retries, schema mapping and idempotent upserts, then see the end-to-end support-ticket scenario, the latest eval results and a deployment preflight report, right in your browser.
+**🔴 Live demo: https://hrutishaa.github.io/customer-integration-agent-kit/** — watch an agent sync a flaky CRM API and a CSV export with retries, schema mapping and idempotent upserts, then see the end-to-end support-ticket scenario, the latest eval results, a deployment preflight report, and a schema-drift check on a changed customer export, right in your browser.
 
 [![CI](https://github.com/hrutishaa/customer-integration-agent-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/hrutishaa/customer-integration-agent-kit/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
@@ -34,7 +34,7 @@ flowchart LR
     H --> I
 ```
 
-## What works today (v0.8)
+## What works today (v0.9)
 
 | Piece | Highlights |
 |---|---|
@@ -51,6 +51,7 @@ flowchart LR
 | `agentkit.scenarios.acme_support` | The sample customer deployment, end to end: signed helpdesk webhooks (HMAC + durable dedup) → YAML mapping + Pydantic validation → CRM facts looked up by code → a **read-only** triage agent whose JSON answer is schema-checked and compared with a written priority policy (disagreements, bad answers and model outages are flagged `needs_review` and fall back to the policy) → unknown requesters upserted as CRM leads → `triaged_tickets.csv` plus a `rejected_tickets.csv` fix list. Re-delivering every webhook after a restart re-processes nothing |
 | Docker + mock customer API | `Dockerfile` (python:3.12-slim, runs as a non-root `agentkit` user, no secrets baked in) and `docker-compose.yml` that starts the mock Acme CRM as its own container (`python -m agentkit.mock.server`, `/healthz` health check, read-only filesystem) and runs the scenario against it over a real network with `--crm-url`. CI builds the image, runs the compose stack and checks the results |
 | Preflight + playbook | `python -m agentkit.preflight deploy/<customer>.yaml` checks a whole deployment before the first sync: required env vars (values never printed), literal secrets in the config, weak or placeholder webhook secrets, every connector's health with a 5 s fail-fast probe, each YAML mapping against a real sample export with a reject-rate limit, and writable state/export folders. Pass / warn / fail per line, `--json`, exit 1 on any failure so it can gate CI. [PLAYBOOK.md](PLAYBOOK.md) is the two-week checklist for a new customer built around it |
+| `agentkit.drift` | `python -m agentkit.drift mapping.yaml export.csv` compares a live CSV/JSON sample with the source fields the mapping actually reads. Reports new columns, missing required fields, values that no longer cast, and null-rate jumps against a `--baseline` export. Exit 1 on breaking drift so a nightly job can stop the sync. Optional on a preflight mapping (`drift: true`) |
 
 ## Quickstart
 
@@ -232,11 +233,35 @@ Preflight for Acme Outdoor Co.
   PASS  webhook / helpdesk            ACME_WEBHOOK_SECRET set, 64 chars
   PASS  connector / crm               crm: healthy in 34 ms
   WARN  mapping / contacts            5/6 rows mapped (17% rejected, limit 20%). Send the customer: record 4, field 'email': required value is missing or empty
+  PASS  drift / contacts              export matches the mapping
   PASS  output / ../run/exports       writable (will be created)
-8 passed, 2 warnings, 0 failed: ready to deploy
+9 passed, 2 warnings, 0 failed: ready to deploy
 ```
 
-(Excerpt; the full run has 10 checks.) Secrets are only ever reported as set / not set and their length. CI starts the mock CRM and runs preflight against it on every push. The full first-two-weeks process is in [PLAYBOOK.md](PLAYBOOK.md).
+(Excerpt; the full run has 11 checks.) Secrets are only ever reported as set / not set and their length. CI starts the mock CRM and runs preflight against it on every push. The full first-two-weeks process is in [PLAYBOOK.md](PLAYBOOK.md).
+
+## Schema drift: catch a changed export before the sync
+
+```bash
+python -m agentkit.drift examples/contacts.yaml deploy/samples/contacts_export.csv
+python -m agentkit.drift examples/contacts.yaml deploy/samples/contacts_export_changed.csv \
+    --baseline deploy/samples/contacts_export.csv --json drift.json
+```
+
+Customers rename columns, drop a phone field, or start writing `n/a` in a money column without telling you. The mapping then rejects rows or quietly fills defaults. The drift check reads the YAML, lists every source column it needs (`from:` and `{Field}` templates), and compares that list with a CSV, JSON or JSONL sample:
+
+```
+Drift check: contacts_csv  (6 rows from deploy/samples/contacts_export_changed.csv)  baseline deploy/samples/contacts_export.csv
+  BREAK  missing_required   Email Address: column not in the export (needed for email)
+  BREAK  type_change        Deal Value: expected float, 2/6 values cannot cast (e.g. 'n/a', 'lots')
+  WARN   null_jump          Company: null rate 17% -> 50% (jump 33%, limit 25%)
+  WARN   missing_optional   Phone: column not in the export (needed for phone)
+  WARN   new_field          Email: in the export, not used by the mapping
+  WARN   new_field          Loyalty Tier: in the export, not used by the mapping
+2 breaking, 4 warnings: breaking drift
+```
+
+Missing required fields, cast failures, and a null-rate jump on a required column exit 1. Extra columns and optional gaps are warnings unless you pass `--strict`. Put `drift: true` on a mapping in the deployment file and preflight runs the same check. The [live demo](https://hrutishaa.github.io/customer-integration-agent-kit/) has a panel that runs the same rules in the browser on last week's export and on a file where the customer changed the schema.
 
 ## Evals
 
@@ -266,7 +291,7 @@ The two failures are task shapes the baseline does not know (bulk owner assignme
 
 ## Roadmap
 
-All six milestones are done (v0.8). See [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
+M1–M6 are on `main`. This release adds source schema drift detection (M7b). See [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

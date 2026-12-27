@@ -60,3 +60,35 @@ fetch("preflight-results.json").then(r=>r.json()).then(d=>{const cls={pass:"ok",
  $("pfmeta").textContent=`Real runs of ${d.command} against the ${d.target} · ${d.generated}`;
  $("pfruns").innerHTML=d.runs.map(x=>{const c=x.report.counts;return `<h3>${esc(x.label)}</h3><div class="pfstats"><span class="ok">pass ${c.pass}</span><span class="warn">warn ${c.warn}</span><span class="err">fail ${c.fail}</span><span class="${x.report.ok?"ok":"err"}">${x.report.ok?"ready to deploy":"not ready"}</span></div><table><tr><th>status</th><th>check</th><th>detail</th></tr>`+x.report.checks.map(k=>`<tr><td class="${cls[k.status]}">${k.status.toUpperCase()}</td><td>${esc(k.group)} / ${esc(k.name)}</td><td>${esc(k.detail)}</td></tr>`).join("")+"</table>"}).join("")})
  .catch(()=>$("pfmeta").textContent="Preflight results unavailable.");
+
+const CONTACTS_MAP={name:"contacts_csv",fields:{
+ email:{from:"Email Address",transform:["strip","lower"],required:true},
+ name:{compute:"{First Name} {Last Name}",transform:["collapse_spaces"],required:true},
+ phone:{from:"Phone",transform:["digits"]},
+ company:{from:"Company",transform:["strip"]},
+ stage:{from:"Stage",transform:["strip","lower"],default:"lead"},
+ amount:{from:"Deal Value",cast:"float",default:0},
+ active:{from:"Active?",cast:"bool",default:true}}};
+const EXPORT_OK=`Email Address,First Name,Last Name,Phone,Company,Stage,Deal Value,Active?
+ ADA@Acme.com ,Ada,Lovelace,(555) 010-1234, Acme , Won ,"$1,200.50",yes
+grace@acme.com,Grace ,  Hopper,,,,,
+linus@initech.com,Linus,Park,,Initech,lead,800,N
+maya@trailhead.io,Maya,Chen,+1 555.010.9999,Trailhead,customer,0,true
+,Sam,Rivera,555-010-4444,Trailhead,lead,300,yes
+PETER@INITECH.COM,Peter,Gibbons,,Initech,CUSTOMER,"2,500",TRUE`;
+const EXPORT_CHANGED=`Email,First Name,Last Name,Company,Stage,Deal Value,Active?,Loyalty Tier
+ada@acme.com,Ada,Lovelace,,Won,n/a,yes,gold
+grace@acme.com,Grace,Hopper,,lead,1200,yes,silver
+linus@initech.com,Linus,Park,Initech,lead,lots,N,bronze
+maya@trailhead.io,Maya,Chen,Trailhead,customer,0,true,gold
+sam@trailhead.io,Sam,Rivera,,lead,300,yes,silver
+peter@initech.com,Peter,Gibbons,Initech,CUSTOMER,"2,500",TRUE,gold`;
+function showDrift(kind){const drift=window.AgentkitDrift;if(!drift){$("driftmeta").textContent="drift.js failed to load.";return}
+ const csv=kind==="changed"?EXPORT_CHANGED:EXPORT_OK, live=drift.parseCsv(csv), base=drift.parseCsv(EXPORT_OK);
+ const report=drift.detectDrift(CONTACTS_MAP,live,{sample:kind==="changed"?"contacts_export_changed.csv":"contacts_export.csv",baseline:"contacts_export.csv",baselineRows:base});
+ $("driftcsv").textContent=csv;
+ $("driftmeta").textContent=kind==="changed"?"This week's file: Email Address renamed, Phone dropped, Deal Value has n/a and lots, Loyalty Tier added, Company empty more often.":"Last week's export, same columns the mapping was written against.";
+ $("driftstats").innerHTML=`<span class="${report.ok?"ok":"err"}">${report.ok?"ok":"breaking drift"}</span><span class="err">breaking ${report.breaking}</span><span class="warn">warnings ${report.warnings}</span><span class="dim">${report.rows} rows</span>`;
+ const cls={break:"err",warn:"warn"};
+ $("driftfindings").innerHTML=report.findings.length?"<tr><th>severity</th><th>kind</th><th>field</th><th>detail</th></tr>"+report.findings.map(f=>`<tr><td class="${cls[f.severity]}">${f.severity==="break"?"BREAK":"WARN"}</td><td>${esc(f.kind)}</td><td>${esc(f.field)}</td><td>${esc(f.detail)}</td></tr>`).join(""):"<tr><td class='ok'>no drift: export matches the mapping</td></tr>"}
+$("driftok").onclick=()=>showDrift("ok");$("driftbad").onclick=()=>showDrift("changed");showDrift("ok");

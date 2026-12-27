@@ -34,3 +34,8 @@ Each milestone ships with tests. Checked items are on `main`.
 - [x] Sample customer scenario demo (support tickets + CRM + CSV export): `python -m agentkit.scenarios.acme_support`
 - [x] Dockerfile + docker-compose with a mock customer API: `docker compose up --build`
 - [x] Docs: "deploying at a new customer" playbook ([PLAYBOOK.md](PLAYBOOK.md)) + `python -m agentkit.preflight` deployment checks
+
+## M7b: Source schema drift
+- [x] `python -m agentkit.drift`: compare a CSV/JSON export with the mapping's source fields; report new fields, missing required fields, type changes, null-rate jumps
+- [x] Exit 1 on breaking drift (CI / cron); `--baseline` for week-over-week compares; optional `drift: true` on a preflight mapping
+- [x] Live demo section 9 runs the same checks in the browser on a changed sample export
