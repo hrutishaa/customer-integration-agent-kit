@@ -27,5 +27,6 @@ mappings:
   - file: ../examples/contacts.yaml
     sample: samples/contacts_export.csv  # a real export from the customer, PII scrubbed
     max_reject_rate: 0.2
+    drift: true                          # optional: fail if required columns or types changed
 
 outputs: [../run/state, ../run/exports]

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.9.0 (2026-12-27): Source schema drift (M7b)
+
+- `agentkit.drift` (`python -m agentkit.drift mapping.yaml export.csv`): compares a
+  customer export with the source columns a YAML mapping reads (`from:` fields and
+  `{Field}` compute templates). Reports new fields, missing required or optional
+  fields, values that no longer match a declared cast, and, with `--baseline`,
+  null-rate jumps and inferred type shifts. Nested JSON is flattened to dotted keys.
+- Breaking drift (missing required field, cast failure, null-rate jump on a required
+  column, empty sample) exits 1. Extra columns and optional gaps are warnings;
+  `--strict` treats those as failure too. `--json` writes the report.
+- Preflight: set `drift: true` (optional `baseline`, `null_jump`) on a mapping entry
+  to run the same check on the sample export.
+- Sample `deploy/samples/contacts_export_changed.csv`: renamed email column, dropped
+  phone, bad deal values, a new loyalty field.
+- Live demo section 9 runs the same rules in the browser (`docs/drift.js`).
+- 9 new tests (209 total), including CLI exit codes, JSON/JSONL input, the preflight
+  hook, and JS/Python finding parity when Node is available.
+
 ## 0.8.0 (2026-12-14): Preflight + new-customer playbook (M6, done)
 
 - `agentkit.preflight` (`python -m agentkit.preflight deploy/<customer>.yaml`): checks a

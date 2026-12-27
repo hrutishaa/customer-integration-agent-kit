@@ -11,3 +11,4 @@ footer{margin-top:20px;color:#8b949e;font-size:13px}
 #evalstats{display:flex;flex-wrap:wrap;gap:18px;margin-bottom:8px;font-weight:600}
 #scenstats{display:flex;flex-wrap:wrap;gap:18px;margin:8px 0;font-weight:600}#scendel{margin-bottom:12px}
 .pfstats{display:flex;gap:18px;margin:6px 0;font-weight:600}
+.driftbtns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}#driftstats{display:flex;flex-wrap:wrap;gap:18px;margin:8px 0;font-weight:600}#driftcsv{margin:8px 0}

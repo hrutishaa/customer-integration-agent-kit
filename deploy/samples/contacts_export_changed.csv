@@ -1,0 +1,7 @@
+Email,First Name,Last Name,Company,Stage,Deal Value,Active?,Loyalty Tier
+ada@acme.com,Ada,Lovelace,,Won,n/a,yes,gold
+grace@acme.com,Grace,Hopper,,lead,1200,yes,silver
+linus@initech.com,Linus,Park,Initech,lead,lots,N,bronze
+maya@trailhead.io,Maya,Chen,Trailhead,customer,0,true,gold
+sam@trailhead.io,Sam,Rivera,,lead,300,yes,silver
+peter@initech.com,Peter,Gibbons,Initech,CUSTOMER,"2,500",TRUE,gold

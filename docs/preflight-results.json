@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-14",
+  "generated": "2026-12-27",
   "command": "python -m agentkit.preflight deploy/acme.example.yaml",
   "target": "mock Acme CRM (python -m agentkit.mock.server)",
   "runs": [
@@ -9,7 +9,7 @@
         "customer": "Acme Outdoor Co.",
         "ok": false,
         "counts": {
-          "pass": 5,
+          "pass": 6,
           "warn": 2,
           "fail": 3
         },
@@ -63,6 +63,12 @@
             "detail": "5/6 rows mapped (17% rejected, limit 20%). Send the customer: record 4, field 'email': required value is missing or empty"
           },
           {
+            "group": "drift",
+            "name": "contacts",
+            "status": "pass",
+            "detail": "export matches the mapping"
+          },
+          {
             "group": "output",
             "name": "../run/state",
             "status": "pass",
@@ -83,7 +89,7 @@
         "customer": "Acme Outdoor Co.",
         "ok": true,
         "counts": {
-          "pass": 8,
+          "pass": 9,
           "warn": 2,
           "fail": 0
         },
@@ -122,7 +128,7 @@
             "group": "connector",
             "name": "crm",
             "status": "pass",
-            "detail": "crm: healthy in 34 ms"
+            "detail": "crm: healthy in 39 ms"
           },
           {
             "group": "connector",
@@ -135,6 +141,12 @@
             "name": "contacts",
             "status": "warn",
             "detail": "5/6 rows mapped (17% rejected, limit 20%). Send the customer: record 4, field 'email': required value is missing or empty"
+          },
+          {
+            "group": "drift",
+            "name": "contacts",
+            "status": "pass",
+            "detail": "export matches the mapping"
           },
           {
             "group": "output",
