@@ -1,6 +1,6 @@
 # Customer Integration Agent Kit
 
-**🔴 Live demo: https://hrutishaa.github.io/customer-integration-agent-kit/** — watch an agent sync a flaky CRM API and a CSV export with retries, schema mapping and idempotent upserts, then see the end-to-end support-ticket scenario, the latest eval results and a deployment preflight report, right in your browser.
+**🔴 Live demo: https://hrutishaa.github.io/customer-integration-agent-kit/** — watch an agent sync a flaky CRM API and a CSV export with retries, schema mapping and idempotent upserts, then see the end-to-end support-ticket scenario, the latest eval results, a deployment preflight report and a two-tenant isolation check, right in your browser.
 
 [![CI](https://github.com/hrutishaa/customer-integration-agent-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/hrutishaa/customer-integration-agent-kit/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
@@ -34,7 +34,7 @@ flowchart LR
     H --> I
 ```
 
-## What works today (v0.8)
+## What works today (v0.9)
 
 | Piece | Highlights |
 |---|---|
@@ -51,6 +51,7 @@ flowchart LR
 | `agentkit.scenarios.acme_support` | The sample customer deployment, end to end: signed helpdesk webhooks (HMAC + durable dedup) → YAML mapping + Pydantic validation → CRM facts looked up by code → a **read-only** triage agent whose JSON answer is schema-checked and compared with a written priority policy (disagreements, bad answers and model outages are flagged `needs_review` and fall back to the policy) → unknown requesters upserted as CRM leads → `triaged_tickets.csv` plus a `rejected_tickets.csv` fix list. Re-delivering every webhook after a restart re-processes nothing |
 | Docker + mock customer API | `Dockerfile` (python:3.12-slim, runs as a non-root `agentkit` user, no secrets baked in) and `docker-compose.yml` that starts the mock Acme CRM as its own container (`python -m agentkit.mock.server`, `/healthz` health check, read-only filesystem) and runs the scenario against it over a real network with `--crm-url`. CI builds the image, runs the compose stack and checks the results |
 | Preflight + playbook | `python -m agentkit.preflight deploy/<customer>.yaml` checks a whole deployment before the first sync: required env vars (values never printed), literal secrets in the config, weak or placeholder webhook secrets, every connector's health with a 5 s fail-fast probe, each YAML mapping against a real sample export with a reject-rate limit, and writable state/export folders. Pass / warn / fail per line, `--json`, exit 1 on any failure so it can gate CI. [PLAYBOOK.md](PLAYBOOK.md) is the two-week checklist for a new customer built around it |
+| `agentkit.tenants` | A second customer gets its own env prefix, state folder and deployment file. `Tenant.secret("CRM_TOKEN")` reads `ACME_CRM_TOKEN` only, never a shared `CRM_API_TOKEN` and never Northwind's var. Idempotency SQLite, CSV exports and webhook HMAC secrets stay inside that tenant; a payload signed for Acme is a 401 on Northwind. `python -m agentkit.tenants check deploy/tenants.example.yaml --probe` fails the build if prefixes, env names or folders overlap, then proves the runtime split with throwaway secrets |
 
 ## Quickstart
 
@@ -216,6 +217,27 @@ python -m agentkit.scenarios.acme_support --crm-url http://127.0.0.1:8080
 
 The CRM token is a demo value (`ACME_CRM_TOKEN`, default `acme-demo-token`) and only works against the mock. At a real customer, swap `--crm-url` for their sandbox and pass the token through the environment or a secrets manager; `.env` files are ignored by git and by the Docker build.
 
+## Two customers, two prefixes
+
+```bash
+python -m agentkit.tenants list deploy/tenants.example.yaml
+python -m agentkit.tenants check deploy/tenants.example.yaml --probe
+```
+
+[`deploy/tenants.example.yaml`](deploy/tenants.example.yaml) puts Acme and Northwind on one machine without sharing secrets or disk:
+
+```python
+from agentkit.tenants import load_tenants
+
+tenants = load_tenants("deploy/tenants.example.yaml")
+acme = tenants["acme"]
+token = acme.secret("CRM_TOKEN")          # ACME_CRM_TOKEN, never NORTHWIND_CRM_TOKEN
+store = acme.idempotency_store()          # run/tenants/acme/idempotency.db
+rx = acme.webhook_receiver(store=store)   # ACME_WEBHOOK_SECRET only
+```
+
+`check` fails if two tenants share a prefix, an env var name, a deployment file or a state folder, or if a CSV root walks out of that folder. `--probe` then signs a webhook as each tenant, writes one idempotency key and one CSV row, and confirms the other tenant cannot see them. CI runs that command on every push.
+
 ## Preflight: check a deployment before the first sync
 
 ```bash
@@ -266,7 +288,7 @@ The two failures are task shapes the baseline does not know (bulk owner assignme
 
 ## Roadmap
 
-All six milestones are done (v0.8). See [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
+Milestones M1–M6 and M8 are on `main` (v0.9). See [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

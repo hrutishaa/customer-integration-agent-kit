@@ -10,8 +10,10 @@ around. Every step names the command that proves it is done.
    replica if there is one, and a helpdesk webhook you can point at a test URL. Write down who
    owns each system; you will need them when a token expires.
 2. **Get secrets through their secrets manager.** Tokens go into environment variables
-   (`CRM_API_TOKEN`, `ACME_WEBHOOK_SECRET`, ...) or a vault, never into a YAML file, a ticket
+   (`ACME_CRM_TOKEN`, `ACME_WEBHOOK_SECRET`, ...) or a vault, never into a YAML file, a ticket
    or a chat message. The deployment file only names the variable (`token_env: ...`).
+   Give every customer their own prefix. `python -m agentkit.tenants check deploy/tenants.example.yaml --probe`
+   fails if two tenants share an env name, a webhook secret or a state folder.
 3. **Ask for one real export.** Ten to fifty rows of the CSV people actually use, with personal
    data scrubbed. Column names in real exports never match the docs.
 
@@ -87,6 +89,7 @@ your notes for the data owner. It is a fix list, not a stack trace.
 
 - [ ] Sandbox access and an owner for every system
 - [ ] Secrets in env vars / vault only; preflight "no literal secrets" passes
+- [ ] Second customer has its own env prefix and state dir; `agentkit.tenants check --probe` passes
 - [ ] Real export received; every rejected row explained
 - [ ] Dry run reviewed with the customer
 - [ ] Second sync run creates nothing

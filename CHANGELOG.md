@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.9.0 (2027-01-01): Per-tenant config and secrets isolation (M8)
+
+- `agentkit.tenants`: a registry file lists each customer with an `env_prefix`, a
+  private `state_dir` and a deployment YAML. `Tenant.secret("CRM_TOKEN")` reads
+  `ACME_CRM_TOKEN` only; names that start with another tenant's prefix are
+  rejected, and there is no fallback to a shared `CRM_API_TOKEN`.
+- Each tenant gets its own idempotency SQLite file, CSV export folder and webhook
+  receiver. A payload signed with Acme's secret is a 401 on Northwind. Paths that
+  walk out of the tenant state dir are rejected.
+- `python -m agentkit.tenants list|check|demo`. `check --probe` runs the static
+  rules, then proves HMAC, idempotency and CSV isolation with throwaway secrets
+  that never appear in the report. Exit 1 if tenants share env names, prefixes or
+  folders.
+- Sample registry: `deploy/tenants.example.yaml` (Acme + Northwind). A broken
+  counterpart shows the failure mode the check is for.
+- Live demo section 9 renders `docs/tenant-results.json` (kept in sync by a test).
+- CI runs the isolation check on every push.
+
 ## 0.8.0 (2026-12-14): Preflight + new-customer playbook (M6, done)
 
 - `agentkit.preflight` (`python -m agentkit.preflight deploy/<customer>.yaml`): checks a
