@@ -60,3 +60,8 @@ fetch("preflight-results.json").then(r=>r.json()).then(d=>{const cls={pass:"ok",
  $("pfmeta").textContent=`Real runs of ${d.command} against the ${d.target} · ${d.generated}`;
  $("pfruns").innerHTML=d.runs.map(x=>{const c=x.report.counts;return `<h3>${esc(x.label)}</h3><div class="pfstats"><span class="ok">pass ${c.pass}</span><span class="warn">warn ${c.warn}</span><span class="err">fail ${c.fail}</span><span class="${x.report.ok?"ok":"err"}">${x.report.ok?"ready to deploy":"not ready"}</span></div><table><tr><th>status</th><th>check</th><th>detail</th></tr>`+x.report.checks.map(k=>`<tr><td class="${cls[k.status]}">${k.status.toUpperCase()}</td><td>${esc(k.group)} / ${esc(k.name)}</td><td>${esc(k.detail)}</td></tr>`).join("")+"</table>"}).join("")})
  .catch(()=>$("pfmeta").textContent="Preflight results unavailable.");
+
+fetch("tenant-results.json").then(r=>r.json()).then(d=>{const cls={pass:"ok",warn:"warn",fail:"err"};
+ $("tenantmeta").textContent=`Real runs of ${d.command} · ${d.generated}`;
+ $("tenantruns").innerHTML=d.runs.map(x=>{const c=x.report.counts;return `<h3>${esc(x.label)}</h3><div class="pfstats"><span class="ok">pass ${c.pass}</span><span class="warn">warn ${c.warn}</span><span class="err">fail ${c.fail}</span><span class="${x.report.ok?"ok":"err"}">${x.report.ok?"tenants are isolated":"not isolated"}</span></div><table><tr><th>status</th><th>check</th><th>detail</th></tr>`+x.report.checks.map(k=>`<tr><td class="${cls[k.status]}">${k.status.toUpperCase()}</td><td>${esc(k.group)} / ${esc(k.name)}</td><td>${esc(k.detail)}</td></tr>`).join("")+"</table>"}).join("")})
+ .catch(()=>$("tenantmeta").textContent="Tenant isolation results unavailable.");

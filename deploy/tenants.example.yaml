@@ -1,0 +1,15 @@
+# Two customers on one laptop or one CI runner.
+# Check isolation before the first sync:
+#   python -m agentkit.tenants check deploy/tenants.example.yaml --probe
+# Paths are relative to this file. Each tenant owns an env prefix and a state folder.
+tenants:
+  acme:
+    name: Acme Outdoor Co.
+    env_prefix: ACME_
+    state_dir: ../run/tenants/acme
+    config: acme.tenant.yaml
+  northwind:
+    name: Northwind Traders
+    env_prefix: NORTHWIND_
+    state_dir: ../run/tenants/northwind
+    config: northwind.tenant.yaml

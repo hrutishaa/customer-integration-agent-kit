@@ -1,0 +1,334 @@
+{
+  "generated": "2027-01-01",
+  "command": "python -m agentkit.tenants check deploy/tenants.example.yaml --probe",
+  "runs": [
+    {
+      "label": "Two customers, prefixes and state dirs kept apart",
+      "report": {
+        "label": "Two customers, prefixes and state dirs kept apart",
+        "ok": true,
+        "counts": {
+          "pass": 33,
+          "warn": 0,
+          "fail": 0
+        },
+        "checks": [
+          {
+            "group": "registry",
+            "name": "tenant count",
+            "status": "pass",
+            "detail": "2 tenants"
+          },
+          {
+            "group": "acme",
+            "name": "id",
+            "status": "pass",
+            "detail": "acme"
+          },
+          {
+            "group": "acme",
+            "name": "env prefix",
+            "status": "pass",
+            "detail": "ACME_"
+          },
+          {
+            "group": "acme",
+            "name": "config",
+            "status": "pass",
+            "detail": "acme.tenant.yaml"
+          },
+          {
+            "group": "acme",
+            "name": "config tenant",
+            "status": "pass",
+            "detail": "tenant: acme"
+          },
+          {
+            "group": "acme",
+            "name": "no literal secrets",
+            "status": "pass",
+            "detail": "secrets are referenced by env var"
+          },
+          {
+            "group": "acme",
+            "name": "prefixed env",
+            "status": "pass",
+            "detail": "4 env vars, all start with ACME_"
+          },
+          {
+            "group": "acme",
+            "name": "state dir",
+            "status": "pass",
+            "detail": "acme writable (will be created)"
+          },
+          {
+            "group": "acme",
+            "name": "paths in state dir",
+            "status": "pass",
+            "detail": "CSV roots and outputs stay under the tenant state dir"
+          },
+          {
+            "group": "northwind",
+            "name": "id",
+            "status": "pass",
+            "detail": "northwind"
+          },
+          {
+            "group": "northwind",
+            "name": "env prefix",
+            "status": "pass",
+            "detail": "NORTHWIND_"
+          },
+          {
+            "group": "northwind",
+            "name": "config",
+            "status": "pass",
+            "detail": "northwind.tenant.yaml"
+          },
+          {
+            "group": "northwind",
+            "name": "config tenant",
+            "status": "pass",
+            "detail": "tenant: northwind"
+          },
+          {
+            "group": "northwind",
+            "name": "no literal secrets",
+            "status": "pass",
+            "detail": "secrets are referenced by env var"
+          },
+          {
+            "group": "northwind",
+            "name": "prefixed env",
+            "status": "pass",
+            "detail": "4 env vars, all start with NORTHWIND_"
+          },
+          {
+            "group": "northwind",
+            "name": "state dir",
+            "status": "pass",
+            "detail": "northwind writable (will be created)"
+          },
+          {
+            "group": "northwind",
+            "name": "paths in state dir",
+            "status": "pass",
+            "detail": "CSV roots and outputs stay under the tenant state dir"
+          },
+          {
+            "group": "probe",
+            "name": "acme secret",
+            "status": "pass",
+            "detail": "CRM_TOKEN reads ACME_CRM_TOKEN (32 chars)"
+          },
+          {
+            "group": "probe",
+            "name": "acme refuses northwind",
+            "status": "pass",
+            "detail": "NORTHWIND_CRM_TOKEN is rejected"
+          },
+          {
+            "group": "probe",
+            "name": "northwind secret",
+            "status": "pass",
+            "detail": "CRM_TOKEN reads NORTHWIND_CRM_TOKEN (32 chars)"
+          },
+          {
+            "group": "probe",
+            "name": "northwind refuses acme",
+            "status": "pass",
+            "detail": "ACME_CRM_TOKEN is rejected"
+          },
+          {
+            "group": "probe",
+            "name": "webhook acme",
+            "status": "pass",
+            "detail": "accepted its own signature"
+          },
+          {
+            "group": "probe",
+            "name": "webhook acme->northwind",
+            "status": "pass",
+            "detail": "northwind rejected acme's signature"
+          },
+          {
+            "group": "probe",
+            "name": "webhook northwind->acme",
+            "status": "pass",
+            "detail": "acme rejected northwind's signature"
+          },
+          {
+            "group": "probe",
+            "name": "webhook northwind",
+            "status": "pass",
+            "detail": "accepted its own signature"
+          },
+          {
+            "group": "probe",
+            "name": "acme idempotency",
+            "status": "pass",
+            "detail": "key webhook:evt_probe stored under acme"
+          },
+          {
+            "group": "probe",
+            "name": "northwind idempotency",
+            "status": "pass",
+            "detail": "key webhook:evt_probe stored under northwind"
+          },
+          {
+            "group": "probe",
+            "name": "acme idempotency isolated",
+            "status": "pass",
+            "detail": "replay returned this tenant's cached result"
+          },
+          {
+            "group": "probe",
+            "name": "northwind idempotency isolated",
+            "status": "pass",
+            "detail": "replay returned this tenant's cached result"
+          },
+          {
+            "group": "probe",
+            "name": "acme csv",
+            "status": "pass",
+            "detail": "export folder holds only this tenant's row"
+          },
+          {
+            "group": "probe",
+            "name": "acme path guard",
+            "status": "pass",
+            "detail": "parent-directory traversal rejected"
+          },
+          {
+            "group": "probe",
+            "name": "northwind csv",
+            "status": "pass",
+            "detail": "export folder holds only this tenant's row"
+          },
+          {
+            "group": "probe",
+            "name": "northwind path guard",
+            "status": "pass",
+            "detail": "parent-directory traversal rejected"
+          }
+        ]
+      }
+    },
+    {
+      "label": "Broken: shared CRM_API_TOKEN and overlapping state dirs",
+      "report": {
+        "label": "Broken: shared CRM_API_TOKEN and overlapping state dirs",
+        "ok": false,
+        "counts": {
+          "pass": 14,
+          "warn": 0,
+          "fail": 3
+        },
+        "checks": [
+          {
+            "group": "registry",
+            "name": "tenant count",
+            "status": "pass",
+            "detail": "2 tenants"
+          },
+          {
+            "group": "acme",
+            "name": "id",
+            "status": "pass",
+            "detail": "acme"
+          },
+          {
+            "group": "acme",
+            "name": "env prefix",
+            "status": "pass",
+            "detail": "ACME_"
+          },
+          {
+            "group": "acme",
+            "name": "config",
+            "status": "pass",
+            "detail": "acme.broken.example.yaml"
+          },
+          {
+            "group": "acme",
+            "name": "config tenant",
+            "status": "pass",
+            "detail": "tenant: acme"
+          },
+          {
+            "group": "acme",
+            "name": "no literal secrets",
+            "status": "pass",
+            "detail": "secrets are referenced by env var"
+          },
+          {
+            "group": "acme",
+            "name": "prefixed env",
+            "status": "fail",
+            "detail": "must start with ACME_: webhooks.helpdesk.secret_env=WEBHOOK_SECRET, connectors.crm.token_env=CRM_API_TOKEN, env.required[0]=CRM_API_TOKEN, env.required[1]=WEBHOOK_SECRET"
+          },
+          {
+            "group": "acme",
+            "name": "state dir",
+            "status": "pass",
+            "detail": "shared writable (will be created)"
+          },
+          {
+            "group": "acme",
+            "name": "paths in state dir",
+            "status": "pass",
+            "detail": "CSV roots and outputs stay under the tenant state dir"
+          },
+          {
+            "group": "northwind",
+            "name": "id",
+            "status": "pass",
+            "detail": "northwind"
+          },
+          {
+            "group": "northwind",
+            "name": "env prefix",
+            "status": "pass",
+            "detail": "NORTHWIND_"
+          },
+          {
+            "group": "northwind",
+            "name": "config",
+            "status": "pass",
+            "detail": "northwind.broken.example.yaml"
+          },
+          {
+            "group": "northwind",
+            "name": "config tenant",
+            "status": "pass",
+            "detail": "tenant: northwind"
+          },
+          {
+            "group": "northwind",
+            "name": "no literal secrets",
+            "status": "pass",
+            "detail": "secrets are referenced by env var"
+          },
+          {
+            "group": "northwind",
+            "name": "prefixed env",
+            "status": "fail",
+            "detail": "must start with NORTHWIND_: webhooks.helpdesk.secret_env=WEBHOOK_SECRET, connectors.crm.token_env=CRM_API_TOKEN, env.required[0]=CRM_API_TOKEN, env.required[1]=WEBHOOK_SECRET"
+          },
+          {
+            "group": "northwind",
+            "name": "state dir",
+            "status": "fail",
+            "detail": "shared overlaps acme's state dir"
+          },
+          {
+            "group": "northwind",
+            "name": "paths in state dir",
+            "status": "pass",
+            "detail": "CSV roots and outputs stay under the tenant state dir"
+          }
+        ]
+      }
+    }
+  ]
+}

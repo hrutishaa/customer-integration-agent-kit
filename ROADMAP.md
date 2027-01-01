@@ -34,3 +34,9 @@ Each milestone ships with tests. Checked items are on `main`.
 - [x] Sample customer scenario demo (support tickets + CRM + CSV export): `python -m agentkit.scenarios.acme_support`
 - [x] Dockerfile + docker-compose with a mock customer API: `docker compose up --build`
 - [x] Docs: "deploying at a new customer" playbook ([PLAYBOOK.md](PLAYBOOK.md)) + `python -m agentkit.preflight` deployment checks
+
+## M8: Per-tenant config and secrets isolation
+- [x] `Tenant` / `TenantRegistry`: each customer gets an env prefix, a private state dir and a deployment file
+- [x] `secret()` reads only that prefix (no fallback to a shared `CRM_API_TOKEN`); path traversal out of the state dir is rejected
+- [x] `python -m agentkit.tenants check --probe`: prefixes, env names, overlapping folders, then HMAC / idempotency / CSV isolation with throwaway secrets
+- [x] Live demo section 9: isolated Acme + Northwind registry vs. a broken shared-secret layout

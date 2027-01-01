@@ -1,0 +1,28 @@
+# Tenant deployment for Acme Outdoor Co. Used by deploy/tenants.example.yaml.
+# Every secret is named by an ACME_* env var. State stays under ../run/tenants/acme.
+customer: Acme Outdoor Co.
+tenant: acme
+
+env:
+  required: [ACME_CRM_TOKEN, ACME_WEBHOOK_SECRET]
+
+webhooks:
+  helpdesk:
+    secret_env: ACME_WEBHOOK_SECRET
+    min_secret_length: 32
+
+connectors:
+  crm:
+    type: crm
+    base_url: http://127.0.0.1:8080
+    token_env: ACME_CRM_TOKEN
+  exports:
+    type: csv
+    root: ../run/tenants/acme/exports
+
+mappings:
+  - file: ../examples/contacts.yaml
+    sample: samples/contacts_export.csv
+    max_reject_rate: 0.2
+
+outputs: [../run/tenants/acme/state, ../run/tenants/acme/exports]

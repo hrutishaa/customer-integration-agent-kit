@@ -1,0 +1,21 @@
+# Intentionally broken: same env names and the same state folder as Acme.
+customer: Northwind Traders
+tenant: northwind
+
+env:
+  required: [CRM_API_TOKEN, WEBHOOK_SECRET]
+
+webhooks:
+  helpdesk:
+    secret_env: WEBHOOK_SECRET
+
+connectors:
+  crm:
+    type: crm
+    base_url: http://127.0.0.1:8081
+    token_env: CRM_API_TOKEN
+  exports:
+    type: csv
+    root: ../run/shared/exports
+
+outputs: [../run/shared]

@@ -1,0 +1,13 @@
+# What isolation failure looks like: both customers share CRM_API_TOKEN,
+# WEBHOOK_SECRET and ../run/shared. python -m agentkit.tenants check exits 1.
+tenants:
+  acme:
+    name: Acme Outdoor Co.
+    env_prefix: ACME_
+    state_dir: ../run/shared
+    config: acme.broken.example.yaml
+  northwind:
+    name: Northwind Traders
+    env_prefix: NORTHWIND_
+    state_dir: ../run/shared
+    config: northwind.broken.example.yaml

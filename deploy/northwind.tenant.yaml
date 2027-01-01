@@ -1,0 +1,27 @@
+# Tenant deployment for Northwind Traders. Same kit, different prefix and folders.
+customer: Northwind Traders
+tenant: northwind
+
+env:
+  required: [NORTHWIND_CRM_TOKEN, NORTHWIND_WEBHOOK_SECRET]
+
+webhooks:
+  helpdesk:
+    secret_env: NORTHWIND_WEBHOOK_SECRET
+    min_secret_length: 32
+
+connectors:
+  crm:
+    type: crm
+    base_url: http://127.0.0.1:8081
+    token_env: NORTHWIND_CRM_TOKEN
+  exports:
+    type: csv
+    root: ../run/tenants/northwind/exports
+
+mappings:
+  - file: ../examples/contacts.yaml
+    sample: samples/northwind_contacts.csv
+    max_reject_rate: 0.2
+
+outputs: [../run/tenants/northwind/state, ../run/tenants/northwind/exports]

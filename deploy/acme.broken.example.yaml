@@ -1,0 +1,21 @@
+# Intentionally broken: shared unprefixed secrets. Used by the isolation demo.
+customer: Acme Outdoor Co.
+tenant: acme
+
+env:
+  required: [CRM_API_TOKEN, WEBHOOK_SECRET]
+
+webhooks:
+  helpdesk:
+    secret_env: WEBHOOK_SECRET
+
+connectors:
+  crm:
+    type: crm
+    base_url: http://127.0.0.1:8080
+    token_env: CRM_API_TOKEN
+  exports:
+    type: csv
+    root: ../run/shared/exports
+
+outputs: [../run/shared]
